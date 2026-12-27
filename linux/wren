@@ -1,0 +1,765 @@
+#!/usr/bin/env python3
+"""wren: a small, calm web browser. This is the Linux side.
+
+The interface and everything wren knows is in ui/, shared with Windows. This side only does what a page can't: hold the
+window, hold the tabs, and read and write wren's own few files. It answers the same questions as windows/Window.cs.
+
+It needs GTK 3 and WebKitGTK, which most desktops have already:
+  Debian, Ubuntu   python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+  Fedora           python3-gobject gtk3 webkit2gtk4.1
+  Arch             python-gobject python-cairo gtk3 webkit2gtk-4.1
+"""
+import base64, io, json, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+try:
+    import cairo, gi
+    gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); gi.require_version('WebKit2', '4.1')
+    from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
+except (ImportError, ValueError) as e:
+    sys.exit(f'wren needs GTK 3 and WebKitGTK 4.1, and something is missing: {e}\n\n' + __doc__.split('already:\n')[1])
+
+HERE = Path(__file__).resolve().parent
+UI = next(p for p in (HERE / 'ui', HERE.parent / 'ui') if (p / 'index.html').exists())
+TEST = os.environ.get('WREN_HOME')
+DATA = Path(TEST or Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'wren')
+CACHE = Path(TEST, 'cache') if TEST else Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'wren'
+PAGE = re.compile(r'\.(html?|xhtml|pdf|svg)$', re.I)
+KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml'}
+OTHERS = {'Chrome': 'google-chrome', 'Chromium': 'chromium', 'Edge': 'microsoft-edge', 'Brave': 'BraveSoftware/Brave-Browser', 'Vivaldi': 'vivaldi'}
+
+
+# ── wren's own files ──
+def at(name):
+    """The interface asks for files by name. Only these shapes of name exist, so it can't reach anything else."""
+    if not isinstance(name, str) or not re.fullmatch(r'[a-z]{1,20}\.jsonl?', name):
+        raise ValueError("not one of wren's files")
+    (DATA / 'data').mkdir(parents=True, exist_ok=True, mode=0o700)
+    return DATA / 'data' / name
+
+
+def read(name):
+    p = at(name)
+    return p.read_text('utf-8') if p.exists() else None
+
+
+def write(name, text):
+    """Written beside the old one and then swapped, so a power cut can't leave half a file."""
+    p = at(name)
+    new = p.with_name(name + '.new')
+    new.write_text(text or '', 'utf-8')
+    os.replace(new, p)
+
+
+def grep(name, words, most=40):
+    """The newest lines that have every one of these words in them. A line at a time, so a big file costs no memory."""
+    p, found, words = at(name), [], [w.lower() for w in words if isinstance(w, str)]
+    if words and p.exists():
+        with p.open(encoding='utf-8') as f:
+            for line in f:
+                low = line.lower()
+                if all(w in low for w in words):
+                    found = found[-(most - 1):] + [line.rstrip('\n')]
+    return found
+
+
+def addresses(args):
+    """Only web addresses, and pages or PDFs that are really on this computer."""
+    out = []
+    for a in args:
+        if a.startswith('-'):
+            continue
+        u = urlparse(a)
+        p = Path(unquote(u.path)) if u.scheme == 'file' else Path(a)
+        if u.scheme in ('http', 'https') and u.netloc:
+            out.append(a)
+        elif PAGE.search(p.name) and p.is_file():
+            out.append(p.resolve().as_uri())
+    return out
+
+
+def bookmarks_of(who):
+    root = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / OTHERS.get(who, '-')
+    return next((p for p in (root / d / 'Bookmarks' for d in ('Default', 'Profile 1', 'Profile 2')) if p.exists()), None)
+
+
+def near(host):
+    """This computer, or one in the house: those hardly ever have a private connection, and don't need one."""
+    return '.' not in host or ':' in host or bool(re.fullmatch(r'[\d.]+', host) or re.search(r'\.(localhost|test|local|internal|home\.arpa)$', host, re.I))
+
+
+def can_box():
+    """WebKit can lock each page in a box of its own, if this computer lets it make one."""
+    if not (shutil.which('bwrap') and shutil.which('xdg-dbus-proxy')):
+        return False
+    try:
+        return subprocess.run(['bwrap', '--unshare-all', '--ro-bind', '/', '/', 'true'], capture_output=True, timeout=3).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def dark():
+    try:
+        source = Gio.SettingsSchemaSource.get_default()
+        if source and source.lookup('org.gnome.desktop.interface', True) and source.lookup('org.gnome.desktop.interface', True).has_key('color-scheme'):
+            return Gio.Settings.new('org.gnome.desktop.interface').get_string('color-scheme') == 'prefer-dark'
+    except GLib.Error:
+        pass
+    s = Gtk.Settings.get_default()
+    return bool(s.get_property('gtk-application-prefer-dark-theme')) or (s.get_property('gtk-theme-name') or '').lower().endswith('dark')
+
+
+# ── one tab that's awake ──
+class Page:
+    def __init__(self, win, id, private, near=None):
+        self.win, self.id, self.private, self.found, self.at, self.broken, self.raised, self.asks = win, id, private, 0, 0, False, None, []
+        ctx = win.context(private)
+        self.view = v = WebKit2.WebView(related_view=near.view, user_content_manager=win.content) if near else WebKit2.WebView(web_context=ctx, user_content_manager=win.content)
+        v.set_settings(win.settings)
+        v.set_background_color(win.paper)
+        for name, f in {
+            'load-changed': self.load, 'load-failed': self.failed, 'load-failed-with-tls-errors': self.bad_tls, 'notify::uri': self.where, 'notify::title': lambda *_: self.say('tab.title', title=v.get_title() or ''),
+            'notify::favicon': self.icon, 'notify::is-playing-audio': self.sound, 'notify::is-muted': self.sound, 'mouse-target-changed': self.hover, 'create': self.create, 'close': lambda *_: self.say('tab.bye'),
+            'decide-policy': self.decide, 'context-menu': self.menu, 'enter-fullscreen': lambda *_: win.full(self, True, True), 'leave-fullscreen': lambda *_: win.full(self, False, True),
+            'web-process-terminated': lambda *_: self.say('tab.crash'), 'permission-request': self.may_i, 'scroll-event': self.wheel, 'button-press-event': self.button,
+        }.items():
+            v.connect(name, f)
+        v.get_back_forward_list().connect('changed', lambda *_: self.where())
+        f = v.get_find_controller()
+        f.connect('found-text', self.count); f.connect('failed-to-find-text', lambda *_: self.count(None, 0))
+        win.under.add_named(v, id)
+        v.show()
+
+    def say(self, what, **m):
+        self.win.post(on=what, id=self.id, **m)
+
+    def where(self, *_):
+        self.say('tab.url', url=self.view.get_uri() or '', back=self.view.can_go_back(), fwd=self.view.can_go_forward())
+
+    def sound(self, *_):
+        self.say('tab.sound', playing=self.view.is_playing_audio(), muted=self.view.get_is_muted())
+
+    def hover(self, _, hit, __):
+        self.say('tab.hover', text=hit.get_link_uri() if hit.context_is_link() else '')
+
+    def load(self, v, e):
+        E = WebKit2.LoadEvent
+        if e in (E.STARTED, E.REDIRECTED):
+            self.broken = False
+            self.say('tab.start', url=v.get_uri(), again=e == E.REDIRECTED)
+        elif e == E.COMMITTED:
+            self.raised = None; self.where(); self.say('tab.shown', error=False)
+        elif e == E.FINISHED and not self.broken:
+            r = v.get_main_resource()
+            r = r and r.get_response()
+            self.where(); self.say('tab.dom'); self.say('tab.done', ok=True, status=r.get_status_code() if r else 200, url=v.get_uri())
+
+    def failed(self, v, event, url, error):
+        if self.raised and url.startswith('https') and not error.matches(WebKit2.NetworkError.quark(), WebKit2.NetworkError.CANCELLED) and not error.matches(Gio.resolver_error_quark(), Gio.ResolverError.NOT_FOUND):
+            self.no_https()
+            return True
+        self.raised = None; self.broken = True
+        R, G = Gio.ResolverError, Gio.IOErrorEnum
+        if error.matches(WebKit2.NetworkError.quark(), WebKit2.NetworkError.CANCELLED) or error.domain == 'WebKitPolicyError' or error.domain == GLib.quark_to_string(WebKit2.PolicyError.quark()):
+            self.say('tab.done', ok=False, why='OperationCanceled', url=url)  # you stopped it, or it turned into a download
+            return True
+        why = next((w for d, c, w in (
+            (Gio.resolver_error_quark(), R.NOT_FOUND, 'HostNameNotResolved'), (Gio.resolver_error_quark(), R.TEMPORARY_FAILURE, 'Disconnected'), (Gio.io_error_quark(), G.HOST_NOT_FOUND, 'HostNameNotResolved'),
+            (Gio.io_error_quark(), G.TIMED_OUT, 'Timeout'), (Gio.io_error_quark(), G.CONNECTION_REFUSED, 'CannotConnect'), (Gio.io_error_quark(), G.NETWORK_UNREACHABLE, 'Disconnected'), (Gio.io_error_quark(), G.HOST_UNREACHABLE, 'ServerUnreachable'),
+            (Gio.io_error_quark(), G.CONNECTION_CLOSED, 'ConnectionReset')) if error.matches(d, c)), 'Unknown')
+        self.say('tab.shown', error=True); self.say('tab.done', ok=False, why=why, url=url)
+        return True
+
+    def bad_tls(self, v, url, cert, errors):
+        if self.raised:
+            self.no_https()
+            return True
+        self.broken = True; self.cert = cert
+        self.say('tab.shown', error=True); self.say('tab.done', ok=False, why='BadCertificate', url=url)
+        return True
+
+    def icon(self, *_):
+        s = self.view.get_favicon()
+        if not s:
+            return
+        w, h = s.get_width(), s.get_height()
+        if max(w, h) > 32:  # the sidebar shows them at 16, so 32 is plenty for any screen
+            k, small = 32 / max(w, h), cairo.ImageSurface(cairo.FORMAT_ARGB32, 32, 32)
+            c = cairo.Context(small); c.scale(k, k); c.set_source_surface(s, 0, 0); c.paint(); s = small
+        b = io.BytesIO(); s.write_to_png(b)
+        self.say('tab.icon', icon='data:image/png;base64,' + base64.b64encode(b.getvalue()).decode())
+
+    # pages that open other pages
+    def create(self, v, action):
+        url = action.get_request().get_uri()
+        if not action.is_user_gesture():
+            self.say('tab.popup', url=url)
+            return None
+        return self.win.popup(self, url).view
+
+    def decide(self, v, d, kind):
+        K = WebKit2.PolicyDecisionType
+        if kind == K.NAVIGATION_ACTION:
+            a = d.get_navigation_action()
+            if a.get_navigation_type() == WebKit2.NavigationType.LINK_CLICKED and (a.get_mouse_button() == 2 or a.get_modifiers() & Gdk.ModifierType.CONTROL_MASK):
+                self.say('menu.open', url=a.get_request().get_uri()); d.ignore()
+                return True
+            if self.raise_(a.get_request().get_uri()):
+                d.ignore()
+                return True
+        elif kind == K.RESPONSE and not d.is_mime_type_supported():
+            d.download()
+            return True
+        return False
+
+    # being careful
+    def raise_(self, url):
+        """An open http address: try the private one instead. If it isn't there, the interface asks you first."""
+        u = urlparse(url or ''); host = u.hostname or ''
+        if not self.win.https or u.scheme != 'http' or near(host) or host in self.win.plain:
+            return False
+        if self.raised and self.raised[0] == host:  # it sent us straight back
+            GLib.idle_add(self.no_https)
+            return True
+        mine = self.raised = (host, url)
+        GLib.idle_add(lambda: self.raised is mine and self.view.load_uri('https' + url[4:]) and False)
+        GLib.timeout_add(6000, lambda: self.raised is mine and self.no_https() and False)
+        return True
+
+    def no_https(self):
+        if self.raised:
+            url = self.raised[1]; self.raised = None; self.broken = True; self.view.stop_loading(); self.say('tab.nohttps', url=url)
+        return False
+
+    CLUTTER = {WebKit2.ContextMenuAction.OPEN_LINK_IN_NEW_WINDOW, WebKit2.ContextMenuAction.OPEN_LINK}
+
+    def menu(self, v, menu, event, hit):
+        for i in list(menu.get_items()):
+            if i.get_stock_action() in self.CLUTTER:
+                menu.remove(i)
+        mine = []
+        if hit.context_is_link():
+            u = hit.get_link_uri()
+            mine.append(('Open in a new tab', 'menu.open', {'url': u}))
+            if not self.private:
+                mine.append(('Open in a private tab', 'menu.open', {'url': u, 'private': True}))
+        elif hit.context_is_selection():
+            mine.append(('Look it up', 'menu.look', {}))
+        elif not hit.context_is_editable():
+            mine += [('Bird’s-eye view', 'menu.job', {'job': 'gist'}), ('Peck something off this page', 'menu.job', {'job': 'zap'})]
+        for n, (name, what, m) in enumerate(mine):
+            a = Gio.SimpleAction.new(f'wren{n}', None)
+            a.connect('activate', lambda *_, what=what, m=m: self.look() if what == 'menu.look' else self.say(what, **m))
+            menu.insert(WebKit2.ContextMenuItem.new_from_gaction(a, name, None), n)
+        if mine and menu.get_n_items() > len(mine):
+            menu.insert(WebKit2.ContextMenuItem.new_separator(), len(mine))
+        return False
+
+    def look(self):
+        self.eval('String(getSelection())', lambda text, _: text and self.say('menu.search', text=text))
+
+    ASKS = {'GeolocationPermissionRequest': 'Geolocation', 'NotificationPermissionRequest': 'Notifications', 'UserMediaPermissionRequest': 'Camera'}
+
+    def may_i(self, v, r):
+        """"May I use your camera?" The question goes to the interface, and the page waits. Anything else is a no."""
+        kind = self.ASKS.get(type(r).__name__)
+        if not kind:
+            r.deny()
+            return True
+        if kind == 'Camera' and not WebKit2.user_media_permission_is_for_video_device(r):
+            kind = 'Microphone'
+        elif kind == 'Camera' and WebKit2.user_media_permission_is_for_audio_device(r):
+            kind = 'CameraMicrophone'
+        w = self.win; w.asked += 1; k = f'm{w.asked}'; w.perms[k] = r; self.asks.append(k)
+        self.say('tab.perm', perm=k, kind=kind, url=v.get_uri() or '')
+        return True
+
+    def wheel(self, v, e):
+        if not e.state & Gdk.ModifierType.CONTROL_MASK:
+            return False
+        ok, _, dy = e.get_scroll_deltas()
+        up = e.direction == Gdk.ScrollDirection.UP or (ok and dy < 0)
+        self.zoom(v.get_zoom_level() + (.1 if up else -.1))
+        return True
+
+    def button(self, v, e):
+        if e.button == 8 and v.can_go_back():
+            v.go_back()
+        elif e.button == 9 and v.can_go_forward():
+            v.go_forward()
+        return e.button in (8, 9)
+
+    def zoom(self, z):
+        self.view.set_zoom_level(max(.25, min(5, z))); self.say('tab.zoom', zoom=self.view.get_zoom_level())
+
+    # finding words
+    def find(self, text, back, again):
+        f = self.view.get_find_controller()
+        if not text:
+            f.search_finish()
+        elif again:
+            f.search_previous() if back else f.search_next()
+            self.at = ((self.at - 1 + (-1 if back else 1)) % max(1, self.found)) + 1
+            self.say('tab.found', n=self.found, at=self.at)
+        else:
+            self.found = self.at = 0
+            f.count_matches(text, WebKit2.FindOptions.CASE_INSENSITIVE | WebKit2.FindOptions.WRAP_AROUND, 9999)
+            f.search(text, WebKit2.FindOptions.CASE_INSENSITIVE | WebKit2.FindOptions.WRAP_AROUND, 9999)
+
+    def count(self, _, n):
+        n = 9999 if n > 9999 else n
+        self.found, self.at = n, self.at or (1 if n else 0)
+        self.say('tab.found', n=self.found, at=self.at)
+
+    def eval(self, code, done):
+        """Ask the page something, in a world of wren's own that the page's scripts can't see."""
+        def came(v, r):
+            try:
+                done(json.loads(v.call_async_javascript_function_finish(r).to_string()), None)
+            except (GLib.Error, ValueError) as e:
+                done(None, str(e))
+        self.view.call_async_javascript_function(f'const v = await ({code}); return JSON.stringify(v === undefined ? null : v);', -1, None, 'wren', None, None, came)
+
+    def past(self):
+        """Where Back and Forward would go, so a tab can remember that while it sleeps."""
+        l = self.view.get_back_forward_list(); b, f, c = l.get_back_list()[::-1], l.get_forward_list(), l.get_current_item()
+        return {'entries': [{'url': i.get_uri()} for i in [*b, *([c] if c else []), *f]], 'currentIndex': len(b)}
+
+    def close(self):
+        self.raised = None
+        for k in self.asks:
+            r = self.win.perms.pop(k, None)
+            if r:
+                r.deny()
+        self.win.under.remove(self.view); self.view.destroy()
+
+
+# ── things wren is fetching ──
+class Downloads:
+    def __init__(self, win):
+        self.win, self.all, self.n, self.ask, self.folder, self.run = win, {}, 0, False, '', format(int(time.time() * 1000), 'x')
+
+    def started(self, ctx, d):
+        self.n += 1
+        id, page = f'{self.run}-{self.n}', next((p for p in self.win.pages.values() if p.view == d.get_web_view()), None)
+        o = self.all[id] = {'d': d, 'path': '', 'state': 'InProgress', 'why': None, 'told': 0}
+
+        def tell(force=False):
+            now = time.monotonic()
+            if not o['path'] or (not force and now - o['told'] < .4):
+                return
+            o['told'] = now; r = d.get_response(); private = bool(page and page.private)
+            self.win.post(on='dl', dl=id, tab=page and page.id, name=os.path.basename(o['path']), path=o['path'], url=None if private else d.get_request().get_uri(), private=private, got=d.get_received_data_length(), size=r.get_content_length() if r else 0, state=o['state'], why=o['why'])
+
+        def place(d, name):
+            name = re.sub(r'[/\0]', '_', name or 'download').lstrip('.') or 'download'
+            folder = Path(TEST, 'downloads') if TEST else Path(self.folder or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or Path.home())
+            folder.mkdir(parents=True, exist_ok=True); p, n = folder / name, 1
+            while p.exists():
+                p = folder / f'{Path(name).stem} ({n}){Path(name).suffix}'; n += 1
+            if self.ask:
+                c = Gtk.FileChooserNative.new('Save it as', self.win.window, Gtk.FileChooserAction.SAVE, 'Save', 'Cancel')
+                c.set_current_folder(str(folder)); c.set_current_name(p.name); c.set_do_overwrite_confirmation(True)
+                yes = c.run() == Gtk.ResponseType.ACCEPT; p = Path(c.get_filename()) if yes else p; c.destroy()
+                if not yes:
+                    d.cancel()
+                    return True
+                d.set_allow_overwrite(True)
+            o['path'] = str(p); d.set_destination(p.as_uri()); tell(True)
+            return True
+
+        def failed(d, e):
+            o['state'], o['why'] = 'Interrupted', 'UserCanceled' if e.matches(WebKit2.DownloadError.quark(), WebKit2.DownloadError.CANCELLED_BY_USER) else 'NetworkFailed'
+            tell(True)
+
+        def finished(d):
+            if o['state'] == 'InProgress':
+                o['state'] = 'Completed'; tell(True)
+            self.all.pop(id, None)
+        d.connect('decide-destination', place); d.connect('received-data', lambda *_: tell()); d.connect('failed', failed); d.connect('finished', finished)
+
+    def do(self, what, id, path):
+        o = self.all.get(id)
+        if what == 'stop' and o:
+            o['d'].cancel()
+        elif what == 'open' and path and os.path.isfile(path):
+            Gio.AppInfo.launch_default_for_uri(Path(path).as_uri(), None)
+        elif what == 'folder' and path and os.path.isdir(os.path.dirname(path)):
+            Gio.AppInfo.launch_default_for_uri(Path(path).parent.as_uri(), None)
+
+
+# ── the window ──
+class Window:
+    """Two layers: the page underneath, and the interface on top of it. The interface is see-through where the page is,
+    and lets clicks through there too."""
+
+    def __init__(self, app, urls):
+        self.app, self.first, self.pages, self.active, self.keys, self.shape, self.in_page, self.popups, self.is_full, self.secret = app, urls, {}, None, set(), {'cover': True}, False, 0, False, None
+        self.paper = Gdk.RGBA(); self.paper.parse('#ffffff'); self.https, self.plain, self.perms, self.asked = True, set(), {}, 0
+        for p in (DATA, CACHE):
+            p.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.downloads = Downloads(self); self.content = WebKit2.UserContentManager(); self.store = WebKit2.UserContentFilterStore.new(str(CACHE / 'filters')); self.box = can_box()
+        store = WebKit2.WebsiteDataManager(base_data_directory=str(DATA / 'engine'), base_cache_directory=str(CACHE / 'engine')); store.set_itp_enabled(True)
+        self.main = self.prepare(WebKit2.WebContext.new_with_website_data_manager(store)); self.main.set_favicon_database_directory(str(CACHE / 'icons'))
+        c = self.main.get_cookie_manager(); c.set_persistent_storage(str(DATA / 'engine' / 'cookies.sqlite'), WebKit2.CookiePersistentStorage.SQLITE); c.set_accept_policy(WebKit2.CookieAcceptPolicy.NO_THIRD_PARTY)
+        self.settings = WebKit2.Settings(enable_developer_extras=True, enable_back_forward_navigation_gestures=True, enable_smooth_scrolling=True, enable_media_stream=True, enable_encrypted_media=True, javascript_can_open_windows_automatically=False)
+
+        self.window = w = Gtk.ApplicationWindow(application=app, title='wren', icon_name='wren')
+        w.set_titlebar(Gtk.Box())  # an empty one: the edges and the shadow stay, and the interface draws the rest
+        m = json.loads(read('window.json') or '{}'); w.set_default_size(int(m.get('w') or 1280), int(m.get('h') or 860)); w.set_size_request(520, 400)
+        if m.get('max'):
+            w.maximize()
+        over = Gtk.Overlay(); self.under = Gtk.Stack(); over.add(self.under); w.add(over)
+
+        talk = WebKit2.UserContentManager(); talk.register_script_message_handler('wren'); talk.connect('script-message-received::wren', lambda _, r: self.hear(r.get_js_value().to_string()))
+        mine = WebKit2.WebContext.new_ephemeral(); mine.register_uri_scheme('wren', self.serve); s = mine.get_security_manager(); s.register_uri_scheme_as_secure('wren'); s.register_uri_scheme_as_cors_enabled('wren')
+        self.ui = u = WebKit2.WebView(web_context=mine, user_content_manager=talk, settings=WebKit2.Settings(enable_developer_extras=bool(TEST), enable_page_cache=False, enable_write_console_messages_to_stdout=bool(TEST)))
+        clear = Gdk.RGBA(); clear.parse('rgba(0,0,0,0)'); u.set_background_color(clear)
+        u.connect('context-menu', lambda *_: True); u.connect('decide-policy', self.stay); u.connect('focus-in-event', lambda *_: setattr(self, 'in_page', False)); u.connect('web-process-terminated', self.fell_over); u.connect('size-allocate', lambda *_: GLib.idle_add(self.cut))
+        over.add_overlay(u)
+        w.connect('delete-event', self.closing); w.connect('key-press-event', self.key); w.connect('window-state-event', self.state)
+        for on, yes in (('focus-in-event', True), ('focus-out-event', False)):
+            w.connect(on, lambda *_, yes=yes: self.post(on='focus', yes=yes))
+        Gtk.Settings.get_default().connect('notify::gtk-theme-name', lambda *_: self.post(on='look', dark=dark()))
+        w.show_all(); u.load_uri('wren://ui/index.html'); u.grab_focus()
+        if os.environ.get("WREN_RUN"):
+            GLib.timeout_add(4000, self.try_out, Path(os.environ["WREN_RUN"]).read_text("utf-8"))
+
+    def try_out(self, script):
+        """For tests/run.sh: run this in the interface, say what came of it, and leave."""
+        def came(v, r):
+            try:
+                text = v.call_async_javascript_function_finish(r).to_string()
+            except GLib.Error as e:
+                text = f"broke: {e}"
+            print("  " + text, flush=True); os._exit(0 if re.match(r"(\d+) of \1 passed", text) else 1)
+        self.ui.call_async_javascript_function(f"return await {script}", -1, None, None, None, None, came)
+
+    def prepare(self, c):
+        if self.box:
+            c.set_sandbox_enabled(True)
+        c.set_cache_model(WebKit2.CacheModel.DOCUMENT_BROWSER); c.connect('download-started', self.downloads.started)
+        return c
+
+    def context(self, private):
+        """Private tabs share a memory of their own, which goes when the last of them closes."""
+        if not private:
+            return self.main
+        if not any(p.private for p in self.pages.values()):
+            self.secret = self.prepare(WebKit2.WebContext.new_ephemeral())
+        return self.secret
+
+    def serve(self, r):
+        p = (UI / unquote(r.get_path()).lstrip('/')).resolve()
+        if UI.resolve() not in p.parents or not p.is_file():
+            r.finish_error(GLib.Error('there is nothing here'))
+            return
+        b = p.read_bytes(); r.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(b)), len(b), KINDS.get(p.suffix, 'application/octet-stream'))
+
+    def stay(self, v, d, kind):
+        """The interface never goes anywhere else."""
+        if kind == WebKit2.PolicyDecisionType.RESPONSE or (kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and d.get_navigation_action().get_request().get_uri().startswith('wren://ui/')):
+            return False
+        d.ignore()
+        return True
+
+    def fell_over(self, *_):
+        for p in list(self.pages.values()):
+            p.close()
+        self.pages, self.active = {}, None; self.ui.load_uri('wren://ui/index.html')
+
+    # talking with the interface
+    def post(self, **m):
+        self.ui.evaluate_javascript(f'window.wrenHear && wrenHear({json.dumps(m)})', -1, None, None, None, None)
+
+    def hear(self, text):
+        m = json.loads(text); n = m.get('n')
+
+        def answer(ok, err=None):
+            if n is not None:
+                self.post(re=n, **({'err': err} if err else {'ok': ok}))
+        try:
+            what = m.get('do', '')
+            if what == 'tab.eval':
+                self.page(m).eval(m['code'], answer)
+            elif what == 'site.forget':
+                self.forget_site(m.get('host') or '', answer)
+            elif what == 'clear':
+                self.clear(m.get('what', []), answer)
+            else:
+                f = getattr(self, 'do_' + what.replace('.', '_'), None)
+                if not f:
+                    raise ValueError(f"wren doesn't know how to {what}")
+                answer(f(m))
+        except Exception as e:  # one thing that didn't work shouldn't take the browser with it
+            answer(None, str(e) or type(e).__name__)
+
+    # Everything the interface can ask for. If there's no do_ for it here, it can't be done.
+    def do_hello(self, m):
+        v = next((p for p in (HERE / 'VERSION', HERE.parent / 'VERSION') if p.exists()), None)
+        return {'os': 'linux', 'version': v.read_text().strip() if v else '0', 'dark': dark(), 'urls': self.first, 'max': self.window.is_maximized(), 'engine': f'{WebKit2.get_major_version()}.{WebKit2.get_minor_version()}.{WebKit2.get_micro_version()}', 'uncounted': True}
+
+    def do_safety(self, m): self.https = bool(m.get('https'))
+    def do_reach(self, m): return {'os': 'linux'}
+    def do_vault_state(self, m): return {'state': 'off', 'why': 'On Linux, wren doesn’t keep passwords yet. A password manager of its own, like Bitwarden or KeePassXC, does that well.'}
+
+    def do_perm_answer(self, m):
+        r = self.perms.pop(m.get('perm'), None)
+        if r:
+            r.allow() if m.get('yes') else r.deny()
+
+    def do_file_read(self, m): return read(m['name'])
+    def do_file_write(self, m): write(m['name'], m['text'])
+    def do_file_grep(self, m): return grep(m['name'], m['words'])
+    def do_file_drop(self, m): at(m['name']).unlink(missing_ok=True)
+
+    def do_file_append(self, m):
+        with at(m['name']).open('a', encoding='utf-8') as f:
+            f.write(m['text'])
+
+    def do_keys(self, m): self.keys = set(m['keys'])
+
+    def do_guard(self, m):
+        """The list goes to the engine once, and it does the rest by itself: nothing to ask about, nothing to slow down."""
+        hosts, allow = [h for h in m['hosts'] if re.fullmatch(r'[a-z0-9.-]+', h)], [a for a in m['allow'] if re.fullmatch(r'[a-z0-9.-]+', a)]
+        if not hosts:
+            self.content.remove_all_filters()
+            return
+        rules = [{'trigger': {'url-filter': r'^https?://([^/]+\.)?' + h.replace('.', r'\.') + '[:/]', 'load-type': ['third-party'], **({'unless-domain': ['*' + a for a in allow]} if allow else {})}, 'action': {'type': 'block'}} for h in hosts]
+
+        def saved(s, r):
+            try:
+                f = s.save_finish(r); self.content.remove_all_filters(); self.content.add_filter(f)
+            except GLib.Error as e:
+                print('wren could not set up the ad blocker:', e, file=sys.stderr)
+        self.store.save('guard', GLib.Bytes.new(json.dumps(rules).encode()), None, saved)
+
+    def do_paint(self, m):
+        self.paper.parse(m.get('paper', '#ffffff')); css = Gtk.CssProvider(); css.load_from_data(f'window {{ background-color: {self.paper.to_string()}; }}'.encode())
+        if getattr(self, 'css', None):
+            Gtk.StyleContext.remove_provider_for_screen(self.window.get_screen(), self.css)
+        self.css = css; Gtk.StyleContext.add_provider_for_screen(self.window.get_screen(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        for p in self.pages.values():
+            p.view.set_background_color(self.paper)
+
+    def do_layout(self, m):
+        self.shape = m; self.arrange()
+
+    def arrange(self):
+        s, u = {} if self.is_full else self.shape, self.under
+        u.set_margin_start(int(s.get('l', 0))); u.set_margin_top(int(s.get('t', 0))); u.set_margin_end(int(s.get('r', 0))); u.set_margin_bottom(int(s.get('b', 0)))
+        self.ui.set_visible(not self.is_full); self.cut()
+
+    def cut(self):
+        """Clicks go to the interface only where there's something of it to click."""
+        a, s, g = self.ui.get_allocation(), self.shape, self.ui.get_window()
+        if not g:
+            return False
+        region = cairo.Region(cairo.RectangleInt(0, 0, a.width, a.height))  # all of it: GTK won't take "no shape" from Python
+        if not s.get('cover'):
+            l, t, r, b = (int(s.get(k, 0)) for k in 'ltrb')
+            region.subtract(cairo.RectangleInt(l, t, max(1, a.width - l - r), max(1, a.height - t - b)))
+            for p in s.get('pops', []):
+                region.union(cairo.RectangleInt(int(p['x']), int(p['y']), int(p['w']) + 1, int(p['h']) + 1))
+        top = self.window.get_window()
+        while g and g != top:  # its own window, and the one the overlay put it in
+            g.input_shape_combine_region(region, 0, 0); g = g.get_parent()
+        return False
+
+    # tabs
+    def page(self, m):
+        p = self.pages.get(m.get('id'))
+        if not p:
+            raise KeyError('that tab is asleep')
+        return p
+
+    def do_tab_new(self, m):
+        p = self.pages[m['id']] = Page(self, m['id'], bool(m.get('private')))
+        if m.get('url'):
+            p.view.load_uri(m['url'])
+
+    def do_tab_show(self, m):
+        self.active = self.pages.get(m.get('id'))
+        if self.active:
+            self.under.set_visible_child(self.active.view)
+
+    def do_tab_close(self, m):
+        p = self.pages.pop(m.get('id'), None)
+        if p:
+            self.active = None if self.active is p else self.active
+            p.close()
+        if not any(p.private for p in self.pages.values()):
+            self.secret = None
+
+    def popup(self, near, url):
+        self.popups += 1; id = f'p{self.popups}-{int(time.time()):x}'
+        self.post(on='tab.opened', id=id, behind=False, private=near.private, url=url or '', **{'from': near.id})
+        p = self.pages[id] = Page(self, id, near.private, near)
+        return p
+
+    def do_tab_go(self, m): self.page(m).view.load_uri(m['url'])
+    def do_tab_plain(self, m):
+        u = urlparse(m['url'])
+        if u.scheme == 'http' and u.hostname:
+            self.plain.add(u.hostname); self.page(m).view.load_uri(m['url'])
+
+    def do_tab_back(self, m): self.page(m).view.go_back()
+    def do_tab_fwd(self, m): self.page(m).view.go_forward()
+    def do_tab_stop(self, m): self.page(m).view.stop_loading()
+    def do_tab_zoom(self, m): self.page(m).zoom(float(m.get('zoom', 1)))
+    def do_tab_mute(self, m): self.page(m).view.set_is_muted(bool(m.get('yes')))
+    def do_tab_find(self, m): self.page(m).find(m.get('text'), m.get('back'), m.get('again'))
+    def do_tab_past(self, m): return self.page(m).past()
+    def do_tab_rest(self, m): return True  # WebKit already slows down pages nobody is looking at
+    def do_tab_print(self, m): WebKit2.PrintOperation.new(self.page(m).view).run_dialog(self.window)
+    def do_tab_tools(self, m): self.page(m).view.get_inspector().show()
+
+    def do_tab_reload(self, m):
+        v = self.page(m).view
+        v.reload_bypass_cache() if m.get('hard') else v.reload()
+
+    def do_tab_trust(self, m):
+        p = self.page(m); host = urlparse(m['url']).hostname
+        if getattr(p, 'cert', None) and host:
+            self.context(p.private).allow_tls_certificate_for_host(p.cert, host); p.view.load_uri(m['url'])
+
+    def do_focus(self, m):
+        self.in_page = bool(m.get('page') and self.active); (self.active.view if self.in_page else self.ui).grab_focus()
+
+    NAMES = {'Tab': 'tab', 'ISO_Left_Tab': 'tab', 'Escape': 'escape', 'space': 'space', 'equal': '=', 'plus': '=', 'KP_Add': '=', 'minus': '-', 'KP_Subtract': '-', 'KP_0': '0', 'Page_Up': 'pageup', 'Page_Down': 'pagedown', 'comma': ','}
+
+    def key(self, w, e):
+        """A shortcut pressed while a page has the keyboard. The interface said which ones it wants."""
+        name = Gdk.keyval_name(e.keyval) or ''; n = self.NAMES.get(name) or name.lower(); M = Gdk.ModifierType
+        if n == 'escape' and self.is_full:
+            self.full(self.active, False)
+            return True
+        if not self.in_page:
+            return False
+        combo = ('ctrl+' if e.state & M.CONTROL_MASK else '') + ('alt+' if e.state & M.MOD1_MASK else '') + ('shift+' if e.state & M.SHIFT_MASK and name not in ('plus',) else '') + n
+        if combo in ('alt+left', 'alt+right') and self.active:
+            v = self.active.view; v.go_back() if combo == 'alt+left' else v.go_forward()
+            return True
+        if combo == 'f12' and self.active:
+            self.active.view.get_inspector().show()
+            return True
+        if combo not in self.keys:
+            return False
+        self.post(on='key', key=combo)
+        return combo != 'escape'  # the page may want that one too
+
+    # the window itself
+    def do_win_min(self, m): self.window.iconify()
+    def do_win_max(self, m): self.window.unmaximize() if self.window.is_maximized() else self.window.maximize()
+    def do_win_close(self, m): self.closing()
+    def do_win_title(self, m): self.window.set_title(m.get('title') or 'wren')
+    def do_win_full(self, m): self.full(self.active, not self.is_full)
+
+    def do_win_quit(self, m):
+        w, h = self.window.get_size(); write('window.json', json.dumps({'w': w, 'h': h, 'max': self.window.is_maximized()})); self.app.quit()
+
+    def do_win_drag(self, m):
+        seat = self.window.get_display().get_default_seat(); _, x, y = seat.get_pointer().get_position()
+        self.window.begin_move_drag(1, x, y, Gdk.CURRENT_TIME)
+
+    def do_win_size(self, m): pass  # the desktop does the edges
+
+    def full(self, page, on, asked=False):
+        if on != self.is_full and (page is self.active or not on):
+            self.is_full = on; self.arrange()
+            if not asked:  # when a page asks, WebKit does this part
+                self.window.fullscreen() if on else self.window.unfullscreen()
+            self.post(on='full', full=on); self.do_focus({'page': True})
+        return False
+
+    def state(self, w, e):
+        if e.changed_mask & Gdk.WindowState.MAXIMIZED:
+            self.post(on='win', max=bool(e.new_window_state & Gdk.WindowState.MAXIMIZED))
+
+    def closing(self, *_):
+        self.post(on='bye', fetching=any(o['state'] == 'InProgress' for o in self.downloads.all.values()))  # the interface gets a moment to write down what's open
+        return True
+
+    # small jobs
+    def do_dl_set(self, m): self.downloads.ask, self.downloads.folder = bool(m.get('ask')), m.get('folder') or ''
+    def do_dl(self, m): self.downloads.do(m.get('what'), m.get('dl'), m.get('path'))
+
+    def do_dl_pick(self, m):
+        c = Gtk.FileChooserNative.new('Where should wren put downloads?', self.window, Gtk.FileChooserAction.SELECT_FOLDER, 'Here', 'Cancel')
+        p = c.get_filename() if c.run() == Gtk.ResponseType.ACCEPT else None; c.destroy()
+        return p
+
+    def do_others(self, m): return [n for n in OTHERS if bookmarks_of(n)]
+
+    def do_others_take(self, m):
+        p = bookmarks_of(m.get('who'))
+        return p.read_text('utf-8') if p else None
+
+    def do_default(self, m): subprocess.Popen(['xdg-settings', 'set', 'default-web-browser', 'wren.desktop'])
+    def do_copy(self, m): Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(m.get('text', ''), -1)
+
+    def do_memory(self, m):
+        """Everything this program and its children are using. Memory shared between them is only counted once."""
+        parent, name = {}, {}
+        for d in os.listdir('/proc'):
+            if d.isdigit():
+                try:
+                    s = Path('/proc', d, 'stat').read_text(); name[int(d)] = s[s.index('(') + 1:s.rindex(')')]; parent[int(d)] = int(s[s.rindex(')') + 2:].split()[1])
+                except (OSError, ValueError):
+                    pass
+        mine = {os.getpid()}
+        while True:
+            more = {p for p, up in parent.items() if up in mine} - mine
+            if not more:
+                break
+            mine |= more
+        all, kinds = 0, {}
+        for p in mine:
+            try:
+                b = 1024 * int(re.search(r'^Pss:\s+(\d+)', Path('/proc', str(p), 'smaps_rollup').read_text(), re.M)[1])
+            except (OSError, TypeError):
+                continue
+            n = name.get(p, ''); k = 'window' if p == os.getpid() else 'Renderer' if n.startswith('WebKitWebProc') else 'Utility'
+            all += b; kinds[k] = kinds.get(k, 0) + b
+        return {'all': all, 'tabs': {}, 'kinds': kinds}
+
+    def forget_site(self, host, answer):
+        """Everything one site has kept here: cookies, storage and copies of its pages."""
+        d, T = self.main.get_website_data_manager(), WebKit2.WebsiteDataTypes
+
+        def found(d, r):
+            mine = [x for x in d.fetch_finish(r) if host and (host == x.get_name() or host.endswith('.' + x.get_name()) or x.get_name().endswith('.' + host))]
+            d.remove(T.ALL, mine, None, lambda d, r: answer(d.remove_finish(r))) if mine else answer(True)
+        d.fetch(T.ALL, None, found)
+
+    def clear(self, what, answer):
+        T = WebKit2.WebsiteDataTypes; k = T(0)
+        if 'cookies' in what:
+            k |= T.COOKIES | T.LOCAL_STORAGE | T.SESSION_STORAGE | T.INDEXEDDB_DATABASES | T.SERVICE_WORKER_REGISTRATIONS
+        if 'cache' in what:
+            k |= T.DISK_CACHE | T.MEMORY_CACHE | T.DOM_CACHE
+        if not k:
+            return answer(True)
+        self.main.get_website_data_manager().clear(k, 0, None, lambda d, r: answer(d.clear_finish(r)))
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id='io.github.dpatel7dev.wren', flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE | (Gio.ApplicationFlags.NON_UNIQUE if TEST else 0)); self.win = None
+
+    def do_command_line(self, c):
+        """Opening a link while wren is already running comes here too, in the one that's running."""
+        cwd, urls = c.get_cwd(), addresses(c.get_arguments()[1:])
+        if not self.win:
+            self.win = Window(self, urls)
+        else:
+            self.win.window.present()
+            if urls:
+                self.win.post(on='open', urls=urls)
+        return 0
+
+
+if __name__ == '__main__':
+    GLib.set_prgname('wren'); GLib.set_application_name('wren')
+    sys.exit(App().run(sys.argv))

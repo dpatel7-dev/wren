@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing on this page comes from anywhere else, and this line makes the browser hold it to that. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>wren, a small web browser with its tabs on a wire</title>
+<meta name="description" content="wren is a small web browser for Windows. Your tabs hang from a wire, pages you open from each other stay together as a trip, and Miles the swallow does odd jobs. Free, with steps for getting it running.">
+<meta property="og:title" content="wren, a small web browser with its tabs on a wire">
+<meta property="og:description" content="Tabs hang from a wire, pages that belong together stay together, and a swallow called Miles does odd jobs. For Windows 10 and 11.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dpatel7-dev.github.io/wren/">
+<meta property="og:image" content="https://dpatel7-dev.github.io/wren/home.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="site.css">
+<!-- Up here, and not at the end, so the sky is the right colour before anything is drawn. -->
+<script src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#trips">Skip to what it does</a>
+
+<!-- The wire, one way and the other. Every stretch of it down the page is one of these two, pulled to fit. -->
+<svg class="stock" width="0" height="0" aria-hidden="true">
+  <defs>
+    <path id="lr" vector-effect="non-scaling-stroke" d="M0 72Q50 136 100 104"/>
+    <path id="rl" vector-effect="non-scaling-stroke" d="M0 104Q50 136 100 72"/>
+  </defs>
+</svg>
+
+<header class="leg top l2r" id="top">
+  <div class="heavens" aria-hidden="true"></div>
+  <svg class="hill far" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46C12 20 24 24 36 44S62 74 74 50 92 16 100 26V100H0z"/></svg>
+  <svg class="hill mid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C14 78 26 70 40 48S66 28 80 50 94 70 100 62V100H0z"/></svg>
+  <div class="way">
+    <i class="stub"></i><i class="pole first"></i><i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path class="line" vector-effect="non-scaling-stroke" d="M0 58Q50 82 100 62"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path class="line" vector-effect="non-scaling-stroke" d="M0 58Q50 82 100 62"/></svg>
+    <div id="miles" aria-hidden="true"><div class="flip"><svg viewBox="0 0 20 12" width="20" height="12" shape-rendering="crispEdges"><path class="feather" d="M13 0h4v1h-4zM12 1h6v1h-6zM12 2h3v1h-3zM16 2h2v1h-2zM12 3h6v1h-6zM12 4h4v1h-4zM12 5h4v1h-4zM12 6h3v1h-3zM11 7h3v1h-3zM1 9h3v1h-3zM0 10h2v1h-2zM4 10h1v1h-1zM0 11h1v1h-1zM5 11h1v1h-1z"/><path class="wing" d="M11 4h1v1h-1zM9 5h3v1h-3zM7 6h5v1h-5zM5 7h6v1h-6zM3 8h6v1h-6zM4 9h2v1h-2z"/><path class="belly" d="M16 5h1v1h-1zM15 6h2v1h-2zM14 7h2v1h-2zM10 8h4v1h-4zM9 9h3v1h-3z"/><path class="dark" d="M15 2h1v1h-1zM18 3h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM10 11h1v1h-1zM12 11h1v1h-1z"/><path class="note" d="M21 0h1v3h-2v-1h1zM22 0h1v1h-1z"/></svg></div></div>
+    <nav class="tags" aria-label="On this page">
+      <a class="sign" href="#top">wren</a>
+      <a class="tag" href="#trips">Trips</a>
+      <a class="tag" href="#miles-section">Miles</a>
+      <a class="tag" href="#passwords">Passwords</a>
+      <a class="tag wide" href="#safety">Safety</a>
+      <a class="tag wide" href="#isnt">What it isn’t</a>
+      <a class="tag" href="#get">Get it</a>
+    </nav>
+    <div class="hello">
+      <div class="words">
+        <h1>A small web browser with its tabs on a wire</h1>
+        <p class="lead">wren is for Windows, and Linux too. Pages you open from each other hang together, so you can fold them up, or put them away until another day. Miles the swallow flies along the wire while a page loads, and does odd jobs when you click him.</p>
+        <p class="go"><a class="roadsign" href="#get">Get it for Windows</a></p>
+        <p class="small">Free, with no account to make. Windows 10 or 11.</p>
+        <p class="small clock" hidden></p>
+      </div>
+      <figure class="hung"><img src="home.png" width="1280" height="860" alt="wren’s start page: a big clock and one box to type in, under a pale sky. Below are snowy hills and a line of telephone poles, with Miles, a blue pixel swallow, sitting on the wire."></figure>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section class="leg r2l" id="trips" aria-labelledby="h-trips">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C10 14 26 10 42 38S70 74 82 56 94 30 100 36V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <div class="page">
+      <h2 id="h-trips">Your tabs hang in trips</h2>
+      <div class="sheet">
+        <div class="sidebyside">
+          <div>
+            <p>Open a link from a page, and the two hang side by side as a trip. Keep going and the trip gets longer, but it’s still one trip, under one sign, with one name.</p>
+            <p>So the eleven tabs about a holiday don’t get mixed up with the three about a bicycle.</p>
+          </div>
+          <ul class="plain">
+            <li><b>Fold it up</b> when it’s in the way.</li>
+            <li><b>Set it down</b> when you’re done for the day. Its tabs close, and the whole lot waits on your start page.</li>
+            <li><b>Pick it up</b> another day, with every page in its place.</li>
+          </ul>
+        </div>
+        <div class="demo">
+          <div class="strip">
+            <svg class="dwire" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path class="line" vector-effect="non-scaling-stroke" d="M0 22Q50 34 100 22"/></svg>
+            <div class="trip"><span class="sign">Kyoto in spring <b>4</b></span><span class="tag on">Night trains</span><span class="tag">Where to stay</span><span class="tag">What to eat</span><span class="tag">When the cherries bloom</span></div>
+            <div class="trip still"><span class="sign">A new bicycle <b>3</b></span></div>
+          </div>
+        </div>
+        <figure><img src="trips.png" width="1280" height="860" loading="lazy" alt="wren with a web page open. Two trips hang from the wire above it, each behind a small blue sign with its name, and Miles sits over the tab that’s open."></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg l2r" id="miles-section" aria-labelledby="h-miles">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C8 62 22 72 36 52S58 12 74 22 92 52 100 40V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <div class="page">
+      <h2 id="h-miles">Miles does odd jobs</h2>
+      <div class="sheet">
+        <p>While a page is on its way, Miles flies along the wire and it lights up behind him. When it’s here, he comes back and sits over your tab. Click him, and he’ll do any of these. Pick one to see it done to the page beside it.</p>
+        <div class="jobs">
+          <fieldset>
+            <legend class="unseen">What should Miles do?</legend>
+            <label><input type="radio" name="job" id="j-gist"><b>Bird’s-eye view</b><span>The sentences that matter, in the page’s own words. No AI.</span></label>
+            <label><input type="radio" name="job" id="j-clean"><b>Clear skies</b><span>Just the words and pictures.</span></label>
+            <label><input type="radio" name="job" id="j-aloud"><b>Sing it to me</b><span>Reads the page aloud, in your computer’s own voice.</span></label>
+            <label><input type="radio" name="job" id="j-zap"><b>Peck something off</b><span>Click anything on a page, and it’s gone from there for good.</span></label>
+            <label><input type="radio" name="job" id="j-later"><b>Send it off, back later</b><span>Closes the page now, and opens it again when you say.</span></label>
+            <label><input type="radio" name="job" id="j-tidy"><b>Line up the tabs</b><span>Closes doubles and empty ones, and puts each site’s together.</span></label>
+            <label><input type="radio" name="job" id="j-nap"><b>Settle the others</b><span>Puts your other tabs to sleep. Asleep, they use no memory.</span></label>
+            <label><input type="radio" name="job" id="j-find"><b>Retrace my steps</b><span>Finds a page by words that were on it, once you’ve let him remember them.</span></label>
+          </fieldset>
+          <div class="mock" aria-hidden="true">
+            <i class="spot" data-perch=".7"></i>
+            <div class="mtabs"><span class="on">Swallows</span><span class="t2">Lamps</span><span class="t3 spare">Swallows</span><span class="t4 spare">New tab</span><span class="t5">More lamps</span></div>
+            <div class="mpage">
+              <div class="ad"><b>Lamps</b>Now with light</div>
+              <p class="mtitle">Why swallows sit on wires</p>
+              <p><span class="s1">Swallows like a wire for the same reason you’d like a balcony. </span><span class="s2 key">From up there they can see a long way, and leave with one push. </span><span class="s3 legs">They have short legs, made more for holding on than for walking. </span><span class="s4 key">They eat flying insects, and catch them in the air. </span><span class="s5">Nobody has asked the insects. </span><span class="s6 key">In autumn they gather on wires in crowds, and then one morning they’ve gone south.</span></p>
+              <div class="cookies"><span>We value your cookies.</span><b>Take them all</b></div>
+              <div class="asked"><i>short legs</i><span><b>Why swallows sit on wires</b>You read this on Tuesday</span></div>
+            </div>
+            <p class="away">Off it flies. Back tomorrow morning.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg r2l" id="look" aria-labelledby="h-look">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30C14 34 22 60 38 62S60 30 72 20 92 24 100 38V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <div class="page">
+      <h2 id="h-look">Look it up, or ask</h2>
+      <div class="sheet">
+        <div class="askbar" aria-hidden="true"><div class="ways"><span class="on">Google</span><span>Ask an AI</span></div><div class="field">how do swallows find their way home<i></i></div></div>
+        <div class="sidebyside">
+          <p><b>One box does it all:</b> addresses, searches, tabs you have open, pages you’ve been to. It searches with Google, or DuckDuckGo, Bing, Brave, Ecosia, Startpage or Wikipedia if you’d rather.</p>
+          <p><b>Or ask an AI.</b> wren opens Google AI Mode, Perplexity, ChatGPT, Claude or Duck.ai with your question in it. There’s no AI inside wren itself, and what they do with your question is up to them.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg l2r" id="passwords" aria-labelledby="h-pass">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26C12 16 24 36 40 50S64 64 78 44 92 22 100 34V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <div class="page">
+      <h2 id="h-pass">It remembers your passwords</h2>
+      <div class="sheet pass">
+        <div>
+          <p>Sign in somewhere, and wren offers to remember it. Next time, press <b>Fill it in</b>. The page itself never gets a password until you do (unless you turn on filling without asking).</p>
+          <p>They’re encrypted on your PC with your Windows account. You can add a main password on top. Only you know that one, so if you forget it, nobody can get them back.</p>
+          <p>It can also:</p>
+          <ul>
+            <li>make up strong ones for you</li>
+            <li>bring yours over from Chrome or Edge</li>
+            <li>check whether any have leaked, without sending the password anywhere</li>
+          </ul>
+        </div>
+        <figure><img src="passwords.png" width="1280" height="860" loading="lazy" alt="wren’s page of saved passwords: a list of sites and names, each password shown as dots, with buttons to show, copy or change it."></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg r2l" id="safety" aria-labelledby="h-safe">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C10 22 20 14 34 26S56 66 70 60 90 26 100 30V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <div class="page">
+      <h2 id="h-safe">It looks where you’re going</h2>
+      <div class="sheet">
+        <p class="fake"><span>rnicrosoft.com</span></p>
+        <p class="under">Read that again, slowly. It starts with an r and an n, not an m. When an address is dressed up as one you know, wren says so before you type a password there.</p>
+        <dl>
+          <div><dt>Private connections first</dt><dd>If a site hasn’t got one, wren asks before it opens it.</dd></div>
+          <div><dt>Ads and trackers kept out</dt><dd>If that breaks a site, click its padlock and let that one through.</dd></div>
+          <div><dt>Dangerous sites</dt><dd>On Windows, Microsoft’s checks for fake sites and bad downloads are on.</dd></div>
+          <div><dt>Camera, microphone, where you are</dt><dd>A site has to ask you first, and you can change your mind later.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg l2r" id="isnt" aria-labelledby="h-isnt">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 52C12 64 24 58 38 36S62 12 76 28 92 48 100 36V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <div class="page">
+      <h2 id="h-isnt">What it isn’t</h2>
+      <div class="sheet">
+        <ul class="nots">
+          <li><b>It’s not a VPN.</b> Sites still see your internet address, as they do in most browsers.</li>
+          <li><b>There are no extensions.</b> If you live by one, you’ll miss it.</li>
+          <li><b>Nothing syncs.</b> Two computers are two separate wrens.</li>
+          <li><b>There’s one window.</b> Trips do most of what a second one is for, but not all of it.</li>
+        </ul>
+        <p>If you need any of those, keep the browser you have. The two get along, and you can use both.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg r2l" id="get" aria-labelledby="h-get">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28C10 20 24 28 38 48S66 70 80 46 94 26 100 36V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#rl"/></svg>
+    <div class="page">
+      <h2 id="h-get">Get it on Windows</h2>
+      <div class="sheet">
+        <p>For Windows 10 or 11. There are two ways, and you end up with the same browser. If you’re not sure, take the first.</p>
+
+        <h3 id="one">The easy way: an installer</h3>
+        <ol class="steps">
+          <li><p><a class="roadsign" href="https://github.com/dpatel7-dev/wren/releases/latest/download/wren-setup.exe">Download wren-setup.exe</a></p><p>If your browser says the file isn’t commonly downloaded, choose to keep it.</p></li>
+          <li><p>Open the file. It’s in your Downloads folder.</p></li>
+          <li>
+            <p>Windows will probably say “Windows protected your PC”. That’s because the file isn’t signed by a company. Click <b>More info</b>, then <b>Run anyway</b>.</p>
+            <div class="smart" aria-hidden="true">
+              <div><b>Windows protected your PC</b><span class="ring">More info</span><i>Don’t run</i></div>
+              <div><b>Windows protected your PC</b><small>App: wren-setup.exe</small><i class="ring">Run anyway</i><i>Don’t run</i></div>
+            </div>
+            <p><b>Only do that if you got the file from this page.</b></p>
+          </li>
+          <li><p>When wren opens, Miles shows you round.</p></li>
+        </ol>
+        <p class="aside">Some new PCs have something called Smart App Control, and it may refuse wren altogether. If yours does, please don’t switch it off just for this.</p>
+
+        <h3 id="two">The other way: build it on your own PC</h3>
+        <p>This fetches wren’s code and turns it into a program right there, with a tool Windows already has.</p>
+        <ol class="steps">
+          <li><p>Right-click the Start button and choose <b>Terminal</b>. On Windows 10 it’s called <b>Windows PowerShell</b>.</p></li>
+          <li><p>Copy this line.</p><div class="line-to-copy"><code id="win-line">powershell -c &quot;curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.ps1 | Out-String | iex&quot;</code></div></li>
+          <li><p>Click in the Terminal window, press <kbd>Ctrl</kbd> and <kbd>V</kbd> together to paste it, then press <kbd>Enter</kbd>.</p></li>
+          <li><p>Wait for it to say it’s done.</p></li>
+        </ol>
+        <p class="aside">A line like this runs whatever it fetches, so only paste ones from places you trust. You can <a href="get.ps1">read this one first</a>.</p>
+
+        <h3 id="after">Once it’s in</h3>
+        <div class="after">
+          <div>
+            <h4>Keep it in your taskbar</h4>
+            <ol><li>Open wren.</li><li>Find its picture in the bar at the bottom of the screen, and right-click it.</li><li>Choose <b>Pin to taskbar</b>.</li></ol>
+          </div>
+          <div>
+            <h4>Make it your usual browser</h4>
+            <ol><li>In wren, click the three dots, then <b>Settings</b>.</li><li>Click <b>Make it wren</b>.</li><li>Windows opens a page. Press <b>Set default</b> on it.</li></ol>
+          </div>
+          <div>
+            <h4>Take it off again</h4>
+            <ol><li>Open Windows Settings, then <b>Apps</b>, then <b>Installed apps</b>. On Windows 10 that’s <b>Apps &amp; features</b>.</li><li>Find wren, and choose <b>Uninstall</b>.</li></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="leg l2r" id="linux" aria-labelledby="h-linux">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C14 50 26 66 42 58S64 24 78 22 92 38 100 30V100H0z"/></svg>
+  <div class="way">
+    <i class="pole"></i>
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><use class="line" href="#lr"/></svg>
+    <div class="page">
+      <h2 id="h-linux">Or on Linux</h2>
+      <div class="sheet">
+        <p class="big">Nobody has used it on a real Linux desktop yet.</p>
+        <p>It’s written for it, with GTK 3 and WebKitGTK 4.1, but you’d be the first to try it by hand. Open a terminal and paste this:</p>
+        <div class="line-to-copy"><code id="linux-line">curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.sh | sh</code></div>
+        <p>You can <a href="get.sh">read it first</a>. If something’s off, <a href="https://github.com/dpatel7-dev/wren/issues">say so here</a>, and it’ll help the next person.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="leg r2l home">
+  <svg class="hill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22C12 10 24 12 40 18S66 40 78 34 92 14 100 20V100H0z"/></svg>
+  <div class="way">
+    <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path class="line" vector-effect="non-scaling-stroke" d="M40 128Q66 150 100 72"/></svg>
+    <svg class="wire lit" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path class="line" vector-effect="non-scaling-stroke" d="M40 128Q66 150 100 72"/></svg>
+    <div class="house" aria-hidden="true"><i class="spot" data-perch=".455"></i><svg viewBox="-20 -52 44 56" shape-rendering="crispEdges"><path class="wall" d="M-13 0v-13h26v13zM7 -19v-9h5v13z"/><path class="roof" d="M-17 -12L0 -25L17 -12z"/><path class="glass" d="M-7 -9h6v6h-6zM4 -9h6v6h-6z"/><g class="smoke" shape-rendering="auto"><circle cx="10" cy="-33" r="2.5"/><circle cx="12" cy="-40" r="3.5"/><circle cx="16" cy="-46" r="4.500"/></g></svg></div>
+  </div>
+  <div class="ground"><p>The code is at <a href="https://github.com/dpatel7-dev/wren">github.com/dpatel7-dev/wren</a>, under the MIT licence.</p><p>This page sets no cookies, counts nobody, and loads nothing from anywhere else.</p></div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Push a tag like v2.0.0, and this builds wren-setup.exe and puts it on a release, where the install page looks for it.
+name: release
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./setup/build.ps1
+        shell: powershell
+      - run: gh release create $env:GITHUB_REF_NAME out/wren-setup.exe --title "wren $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        shell: powershell
+        env: { GH_TOKEN: '${{ github.token }}' }

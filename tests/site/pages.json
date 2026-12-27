@@ -1,0 +1,10 @@
+{
+  "/": "<title>Test site</title><h1>Nothing to sign in to here</h1><p>Just some words on a page.</p><a href='/login'>Sign in</a>",
+  "/login": "<title>Sign in</title><h1>Sign in</h1><form method=post action=/in><input name=q type=search placeholder=Search><input name=username autocomplete=username><input name=password type=password autocomplete=current-password><button>Sign in</button></form>",
+  "/welcome": "<title>Welcome</title><h1>Welcome in</h1>",
+  "/signup": "<title>Join</title><h1>Join</h1><form method=post action=/joined><input name=email type=email><input name=p1 type=password autocomplete=new-password><input name=p2 type=password autocomplete=new-password><button>Join</button></form>",
+  "/two": "<title>Two steps</title><h1>Who are you?</h1><form onsubmit='event.preventDefault(); document.body.innerHTML=`<h1>And your password</h1><form method=post action=/in><input name=password type=password><button>Next</button></form>`'><input type=email name=identifier autocomplete=username><button>Next</button></form>",
+  "/app": "<title>App</title><div id=box><h1>App sign in</h1><form onsubmit='event.preventDefault(); setTimeout(() => { document.getElementById(`box`).innerHTML=`<h1>You are in</h1>` }, 300)'><input name=user><input name=pass type=password><button>Go</button></form></div>",
+  "/spy": "<title>Spy</title><h1>Can this page see anything of wren?</h1><form><input name=username><input name=password type=password></form><script>window.found = () => [typeof wrenWatching, typeof look, typeof fill, typeof grab, typeof window.webkit?.messageHandlers?.wren].join()</script>",
+  "/ask": "<title>Ask</title><h1>Where are you?</h1><script>window.go = () => new Promise(r => navigator.geolocation.getCurrentPosition(() => r(`yes`), e => r(`no ` + e.code), { timeout: 4000 }))</script>"
+}

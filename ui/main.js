@@ -1,0 +1,181 @@
+// Puts it all together: draws the wire and the bar, listens to the keyboard, and decides where Miles sits.
+import { connect, ask, tell, on } from './host.js';
+import { S, load, save, flush, trim } from './store.js';
+import * as tabs from './tabs.js';
+import { T, now, open, pick, close, canBack, canFwd, changed } from './tabs.js';
+import { pretty, site, size, count, where, askAI, asked } from './brain.js';
+import { h, icon, $, face } from './icons.js';
+import { box } from './box.js';
+import { ui, covered, shape, reshape, view, menu, hush, menuOpen, say, place, unpanel, LINE } from './ui.js';
+import { jobs, job, guard, land, later } from './jobs.js';
+import { drawWire, string, seat, onNew } from './wire.js';
+import { paintSky, specks } from './sky.js';
+import { passwords, refresh, here, keyMenu, K } from './keys.js';
+import { card, safeAs, tellSafety, onLinux } from './guard.js';
+import { setup } from './wizard.js';
+import * as views from './views.js';
+import * as bird from './bird.js';
+
+let info = {}, dark = false, drawn = '', memory = null, focused = true, max = false;
+const btn = (pic, title, run, more = {}) => h('button.ib' + (more.on ? '.on' : ''), { title, 'aria-label': title, onclick: run, disabled: !!more.off }, icon(pic), more.n && h('b', more.n));
+document.body.append(bird.el);
+
+// ── the look ──
+ui.look = () => {
+  const l = S.settings.look, d = l === 'dark' || (l === 'auto' && dark), r = document.documentElement; r.toggleAttribute('data-dark', d); r.dataset.feathers = S.settings.feathers; paintSky();
+  const c = getComputedStyle(r), hex = v => c.getPropertyValue(v).trim().replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3'); tell('paint', { look: l, dark: d, paper: hex('--paper'), edge: hex('--edge') }); $('.specks')?.paint();
+};
+
+// ── drawing ──
+let due = 0; const soon = () => { if (!due) due = requestAnimationFrame(() => { due = 0; draw(); }); };
+function draw() { const t = now(); document.body.classList.toggle('home', !!ui.view && ui.view === 'setup' || atHome(t)); drawWire(); drawBar(t); drawView(t); sit(); shape(); }
+ui.paint = again => { if (again) drawn = ''; draw(); };
+const atHome = t => !ui.view && !!t && (!t.url || (t.fromHome && !t.shown && !t.error));
+
+const goBack = () => ui.view ? view(null) : tabs.back(), to = n => () => view(ui.view === n ? null : n);
+const ROOMS = { saved: ['star', 'Saved'], history: ['clock', 'History'], downloads: ['down', 'Downloads'], settings: ['gear', 'Settings'], passwords: ['key', 'Passwords'] };
+function drawBar(t) {
+  const room = ROOMS[ui.view], p = t?.url && !room ? pretty(t.url) : null, kept = t?.url && S.saved.some(s => s.u === t.url), zoomed = t && Math.abs(t.zoom - 1) > .01, home = atHome(t), q = t?.url && asked(t.url), safe = safeAs(t), keys = here(t);
+  $('#steer').replaceChildren(btn('back', 'Back (Alt ←)', goBack, { off: !canBack(t) && !ui.view }), btn('fwd', 'Forward (Alt →)', () => tabs.forward(), { off: !canFwd(t) }), t?.loading ? btn('stop', 'Stop (Esc)', () => tell('tab.stop', { id: t.id })) : btn('reload', 'Load again (Ctrl R)', () => tabs.reload(), { off: !t?.url }), btn('home', 'Start page', () => newTab()));
+  $('#addr').replaceChildren(...(p ? [h('span.safe.' + (safe[2]), { role: 'button', title: safe[1], onclick: e => { e.stopPropagation(); card(); } }, icon(t.private ? 'mask' : safe[0], 16), safe[2] === 'bad' && h('small', safe[1])), h('span.words', q ? [h('b', q), h('i', p.host)] : [h('b', p.host), p.rest]), zoomed && h('small', Math.round(t.zoom * 100) + '%')].filter(Boolean) : [icon(room?.[0] || 'find', 16), h('span.words', room ? h('b', room[1]) : 'Look something up, or type an address')]));
+  $('#addr').title = p ? t.url : '';
+  $('#pagetools').replaceChildren(...[!home && !ui.view && (keys.length || t?.signs) && btn('key', keys.length ? 'Sign in here' : 'Passwords', e => menu(e.currentTarget, keyMenu(t), { small: true }), { on: keys.length > 0 }), !home && !room && btn('star', kept ? 'Saved (Ctrl D to remove)' : 'Save this page (Ctrl D)', star, { on: kept, off: !t?.url }), !home && !room && btn('gist', 'Bird’s-eye view', () => $('#panel').hidden ? job('gist') : unpanel(), { off: !t?.shown || !!t.error || !!ui.view, on: !$('#panel').hidden }), fetching(), btn('more', 'Everything else', e => menuOpen() ? hush('menu') : menu(e.currentTarget, everything(t)))].filter(Boolean));
+  const wins = [['min', 'Minimise', 'win.min'], [max ? 'unmax' : 'max', max ? 'Restore' : 'Maximise', 'win.max'], ['x', 'Close', 'win.close']]; $('#wincontrols').replaceChildren(...wins.map(([i, n, w]) => h('button', { title: n, 'aria-label': n, tabIndex: -1, onclick: () => tell(w) }, icon(i))));
+  tell('win.title', { title: t?.title && !t.private ? t.title + ' - wren' : 'wren' });
+}
+function fetching() {
+  const l = S.downloads.filter(d => d.state === 'InProgress'); if (!l.length) return null; const sum = k => l.reduce((a, d) => a + d[k], 0); return btn('down', 'Downloads', to('downloads'), { on: true, n: l.every(d => d.size) ? Math.floor(sum('got') / sum('size') * 100) + '%' : size(sum('got')) });
+}
+const PARTS = { window: 'The window', Interface: 'The interface', Renderer: 'Pages', Browser: 'The engine', Gpu: 'Drawing', Utility: 'Network and helpers' };
+const everything = t => [
+  ['plus', 'New tab', () => newTab(), { key: 'Ctrl T' }], ['mask', 'New private tab', () => newTab(true), { key: 'Ctrl Shift N' }], '-',
+  ['key', 'Passwords', () => view('passwords'), { key: 'Ctrl Shift K' }], ['star', 'Saved', () => view('saved')], ['clock', 'History', () => view('history'), { key: 'Ctrl H' }], ['down', 'Downloads', () => view('downloads'), { key: 'Ctrl J' }], '-',
+  t?.shown && ['find', 'Find on this page', finder, { key: 'Ctrl F' }], t?.shown && ['print', 'Print', () => tell('tab.print', { id: T.now }), { key: 'Ctrl P' }], t?.awake && ['plus', `Bigger (now ${Math.round(t.zoom * 100)}%)`, () => tabs.zoom(1), { key: 'Ctrl +' }], t?.shown && '-',
+  T.closed.length > 0 && ['reload', 'Open the last closed tab', () => tabs.reopen(), { key: 'Ctrl Shift T' }], ['gear', 'Settings', () => view('settings'), { key: 'Ctrl ,' }],
+  memory && `Using ${size(memory.all)}. ${count(T.list.filter(x => x.url && !x.awake).length, 'tab')} asleep.`,
+];
+function drawView(t) {
+  if (t && !t.url) t.fromHome = true; else if (t?.shown) t.fromHome = false;
+  const home = !ui.view && t && (!t.url || (t.fromHome && !t.error)), key = ui.view ? ui.view + (ui.data?.url || '') : t?.error ? 'oops' + t.id + t.error.why + t.error.url : home ? 'home' + t.id + t.private : '';
+  if (key === drawn && ui.view !== 'downloads') return; const v = $('#view'), y = key === drawn ? v.scrollTop : 0; drawn = key;
+  const draw_ = { saved: views.saved, history: views.past, downloads: views.downloads, settings: d => views.settings(info, d), reader: views.reader, passwords, setup }[ui.view];
+  v.replaceChildren(draw_ ? draw_(ui.data) : t?.error ? views.oops(t) : home ? views.start(t) : ''); v.scrollTop = y; const e = v.firstElementChild;
+  if (e?.land) { e.land.paint(); specks(e); } if (home) $('input.ask').focus();
+}
+/** On the start page he's down on the wire in the country; everywhere else, on the one your tabs hang from. */
+const roomy = e => { const b = e.querySelector('.board')?.getBoundingClientRect(), a = e.land.at(.74, 5); return !b || !a || b.bottom < a.y - 66; }; // not in front of the board
+function sit(at_once) {
+  const e = $('#view').firstElementChild, place_ = (e?.seat ? e.seat() : e?.land && innerHeight > 520 && e.land.at(roomy(e) ? .74 : .54, innerWidth > 900 ? 5 : 4)) || seat(); bird.settle(place_, at_once === true);
+}
+ui.seat = () => sit(); onNew(() => newTab()); $('#view').addEventListener('scroll', () => { if ($('#view').firstElementChild?.land) sit(true); }, { passive: true });
+
+// ── a page on its way ──
+let creep = 0, off = 0; const lit = $('#lit'); bird.lights((a, b) => { lit.classList.toggle('on', a !== undefined); if (a !== undefined) { lit.style.left = Math.min(a, b) + 'px'; lit.style.width = Math.abs(b - a) + 'px'; } });
+function begin() {
+  clearInterval(creep); clearTimeout(off); let p = .1; // a page that's quick doesn't need him to get up
+  off = setTimeout(() => { const from = seat(), w = $('#wire').getBoundingClientRect(), right = from.x < w.right * .62, line = { from: from.x, to: right ? w.right - 24 : 30, y: LINE }; hush('say'); bird.along(p, line); creep = setInterval(() => { p += (.86 - p) * .16; bird.along(p, line); if (p > .84) clearInterval(creep); }, 420); }, 260);
+}
+function end(ok) { clearInterval(creep); clearTimeout(off); bird.there(ok); }
+
+const toPage = () => { if ($('#drop').hidden && fb.hidden && !covered()) tell('focus', { page: true }); };
+changed((what, t) => {
+  const here = t && t.id === T.now;
+  if (what === 'now') { ui.view = null; hush('card'); hush('findbar'); hush('hover'); if (t.loading) begin(); else end(false); toPage(); weigh(1500); }
+  if (what === 'load') t.logins = t.signs = null; if (what === 'load' && here) begin();
+  if (what === 'shown' && here) { draw(); toPage(); }
+  if (what === 'done') { if (here) end(!t.error); weigh(1200); }
+  if (what === 'slept') weigh(200);
+  soon();
+});
+
+// ── doing things ──
+function newTab(priv = false) { ui.view = null; const blank = T.list.find(x => !x.url && !x.awake && x.private === priv); if (blank) pick(blank.id); else open({ private: priv }); drawn = ''; draw(); tell('focus', { page: false }); }
+function star() {
+  const t = now(); if (!t?.url) return; const i = S.saved.findIndex(s => s.u === t.url);
+  if (i >= 0) S.saved.splice(i, 1); else S.saved.push({ u: t.url, t: t.title || t.url, i: t.icon, at: Date.now() }); save('saved'); soon();
+}
+function edit() {
+  tell('focus', { page: false }); const home = !ui.view && $('input.ask'); if (home) { home.focus(); home.select(); return; }
+  hush('menu'); const d = $('#drop'), a = $('#addr').getBoundingClientRect(), input = h('input', { type: 'text', spellcheck: false, autocomplete: 'off', 'aria-label': 'Search or address' }), hits = h('div.hits');
+  d.replaceChildren(input, hits); d.style.left = a.left - 1 + 'px'; d.style.top = a.top - 3 + 'px'; d.style.width = Math.max(a.width + 2, Math.min(560, innerWidth - a.left - 12)) + 'px'; d.hidden = false;
+  const b = box(input, hits, { grow: shape, empty: true, done: back => { hush('drop'); if (back) toPage(); } }); b.think(); input.value = now()?.url || ''; input.focus(); input.select(); shape();
+}
+$('#addr').onclick = edit;
+
+// find on the page
+const fb = $('#findbar'), fi = h('input', { type: 'text', placeholder: 'Find on this page', spellcheck: false, 'aria-label': 'Find on this page' }), fn = h('small'); let looking = '', typing;
+const look = back => { clearTimeout(typing); const again = looking === fi.value; looking = fi.value; if (!looking) fn.textContent = ''; tell('tab.find', { id: T.now, text: looking, again, back }); };
+fi.oninput = () => { clearTimeout(typing); typing = setTimeout(look, 120); }; fi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); look(e.shiftKey); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); unfind(); } };
+fb.append(fi, fn, btn('up', 'Before (Shift Enter)', () => look(true)), btn('dn', 'Next (Enter)', () => look(false)), btn('stop', 'Close (Esc)', () => unfind()));
+function finder() { if (covered()) return; tell('focus', { page: false }); fb.hidden = false; const room = innerWidth - ($('#panel').hidden ? 0 : $('#panel').offsetWidth); fb.style.width = Math.min(330, room - 24) + 'px'; fb.style.right = ($('#panel').hidden ? 0 : $('#panel').offsetWidth) + 18 + 'px'; fb.style.top = '108px'; fi.focus(); fi.select(); looking = ''; if (fi.value) look(); shape(); }
+function unfind() { if (fb.hidden) return; hush('findbar'); tell('tab.find', { id: T.now, text: '' }); looking = ''; toPage(); }
+const again = back => fb.hidden ? finder() : look(back);
+on('tab.found', m => { if (m.id === T.now) fn.textContent = m.n ? `${Math.max(1, m.at)} of ${m.n}` : fi.value ? 'None' : ''; });
+
+const nth = n => { const l = T.list.filter(x => x.url || x.id === T.now), t = n === 9 ? l.at(-1) : l[n - 1]; if (t) { ui.view = null; pick(t.id); } };
+const KEYS = {
+  'ctrl+t': () => newTab(), 'ctrl+shift+n': () => newTab(true), 'ctrl+w': () => close(T.now), 'ctrl+f4': () => close(T.now), 'ctrl+shift+t': () => tabs.reopen() || say('Nothing left to open again.'), 'ctrl+l': edit, 'alt+d': edit, 'f6': edit, 'ctrl+e': edit,
+  'ctrl+f': finder, 'f3': () => again(false), 'shift+f3': () => again(true), 'ctrl+g': () => again(false), 'ctrl+shift+g': () => again(true),
+  'ctrl+tab': () => tabs.step(1), 'ctrl+shift+tab': () => tabs.step(-1), 'ctrl+pagedown': () => tabs.step(1), 'ctrl+pageup': () => tabs.step(-1), 'ctrl+r': () => tabs.reload(), 'f5': () => tabs.reload(), 'ctrl+shift+r': () => tabs.reload(true), 'ctrl+f5': () => tabs.reload(true),
+  'ctrl+d': star, 'ctrl+h': () => view(ui.view === 'history' ? null : 'history'), 'ctrl+j': () => view(ui.view === 'downloads' ? null : 'downloads'), 'ctrl+shift+k': () => view(ui.view === 'passwords' ? null : 'passwords'), 'ctrl+,': () => view('settings'), 'alt+m': () => { tell('focus', { page: false }); jobs(); },
+  'ctrl+=': () => tabs.zoom(1), 'ctrl+shift+=': () => tabs.zoom(1), 'ctrl+-': () => tabs.zoom(-1), 'ctrl+0': () => tabs.zoom(0), 'f11': () => tell('win.full'), 'ctrl+p': () => { if (now()?.shown) tell('tab.print', { id: T.now }); }, 'escape': esc,
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ['ctrl+' + n, () => nth(n)])),
+};
+function esc() { const t = now(); if (menuOpen()) hush('menu'); else if (!$('#card').hidden) hush('card'); else if (!fb.hidden) unfind(); else if (t?.loading) tell('tab.stop', { id: t.id }); else if (ui.view) view(null); }
+on('key', m => KEYS[m.key]?.());
+addEventListener('keydown', e => {
+  const k = e.key === 'Tab' ? 'tab' : e.key === '+' ? '=' : /^Digit\d$/.test(e.code) ? e.code[5] : e.key.toLowerCase(), c = (e.ctrlKey || e.metaKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + k;
+  const f = c === 'alt+arrowleft' ? goBack : c === 'alt+arrowright' ? () => tabs.forward() : c === 'f12' && now()?.awake ? () => tell('tab.tools', { id: T.now }) : KEYS[c]; if (f) { e.preventDefault(); f(); }
+});
+addEventListener('mouseup', e => { if (e.button === 3) goBack(); else if (e.button === 4) tabs.forward(); });
+addEventListener('contextmenu', e => {
+  e.preventDefault(); const i = e.target.closest('input[type=text]'); if (!i) return; const does = c => () => { i.focus(); document.execCommand(c); };
+  menu({ x: e.clientX, y: e.clientY }, [['cut', 'Cut', does('cut'), { key: 'Ctrl X' }], ['copy', 'Copy', does('copy'), { key: 'Ctrl C' }], ['paste', 'Paste', does('paste'), { key: 'Ctrl V' }]], { small: true });
+});
+
+// ── the window ──
+const top = e => e.clientY < 5 && !max && !e.target.closest('button');
+addEventListener('mousedown', e => { if (e.button || e.target.closest('button,input,select,.tag,#miles')) return; if (top(e)) tell('win.size'); else if (e.target.closest('.drag')) tell(e.detail === 2 ? 'win.max' : 'win.drag'); });
+addEventListener('mousemove', e => { document.body.style.cursor = top(e) ? 'ns-resize' : ''; });
+addEventListener('resize', () => { hush('menu'); hush('drop'); hush('hover'); hush('card'); const l = $('#view').firstElementChild?.land; if (l) l.paint(); drawWire(); sit(true); place(); soon(); });
+addEventListener('blur', () => { hush('drop'); hush('menu'); hush('card'); });
+on('win', m => { max = m.max; soon(); }); on('look', m => { dark = m.dark; ui.look(); }); on('full', reshape);
+on('focus', m => { focused = m.yes; document.body.classList.toggle('away', !m.yes); if (m.yes) { weigh(400); $('.specks')?.wake(); } });
+on('open', m => { for (const u of m.urls) open({ url: u }); });
+let sure = 0; on('bye', m => { if (m.fetching && Date.now() > sure) { sure = Date.now() + 9000; say('I’m still carrying something. Close anyway?', { 'Close anyway': leave }, 9000); } else leave(); });
+async function leave() { const t = now(); if (t) t.at = Date.now(); tabs.keep(); await flush().catch(() => {}); tell('win.quit'); }
+bird.el.onclick = () => jobs(); bird.el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jobs(); } };
+
+// ── what pages ask for ──
+on('menu.open', m => open({ url: m.url, behind: !m.private, private: m.private || !!now()?.private, from: now() })); on('menu.job', m => job(m.job));
+on('menu.search', m => open({ url: where(m.text, S.settings.engine), private: !!now()?.private, from: now() }));
+let hov; on('tab.hover', m => {
+  clearTimeout(hov); hov = setTimeout(() => { if (!m.text || covered()) return hush('hover'); const e = $('#hover'); e.textContent = m.text.replace(/^https?:\/\/(www\.)?/, '').slice(0, 160); e.hidden = false; e.style.left = 8 + 'px'; e.style.bottom = '8px'; shape(); }, m.text ? 90 : 120);
+});
+on('tab.popup', m => { const t = now(); if (t?.id !== m.id || Date.now() - (t.popped || 0) < 8000) return; t.popped = Date.now(); say(`${site(t.url)} tried to open another page.`, { 'Let it': () => open({ url: m.url, from: t }) }); });
+
+on('dl', m => {
+  let d = S.downloads.find(x => x.id === m.dl); const t = T.list.find(x => x.id === m.tab), was = d?.state;
+  if (!d) { d = { id: m.dl, at: Date.now() }; S.downloads.push(d); if (S.downloads.length > 200) S.downloads.shift(); if (t) { setTimeout(() => emptied(t), 900); } bird.act('carry'); say(`Carrying ${m.name}`, {}, 2500); }
+  Object.assign(d, { name: m.name, path: m.path, url: m.url, got: m.got, size: m.size, state: m.state, why: m.why }); if (t) t.fetching = m.state === 'InProgress';
+  if (m.state !== 'InProgress' && was !== m.state) {
+    if (!S.downloads.some(x => x.state === 'InProgress')) bird.rest('carry'); if (m.private) S.downloads = S.downloads.filter(x => x !== d);
+    if (m.state === 'Completed') { bird.act('happy', 1100); say(`Got ${m.name}`, { Open: () => tell('dl', { what: 'open', path: m.path }), 'Show in folder': () => tell('dl', { what: 'folder', path: m.path }) }, 9000); }
+    else if (m.why !== 'UserCanceled') say(`I dropped ${m.name}. The connection may have gone.`, m.url ? { 'Try again': () => open({ url: m.url, behind: true }) } : {});
+  }
+  save('downloads', 2000); soon();
+});
+/** A link that turned out to be a file leaves an empty tab behind. */
+function emptied(t) {
+  if (t.shown || !T.list.includes(t)) return; if (t.from && T.list.length > 1) return close(t.id, false); tell('tab.close', { id: t.id }); Object.assign(t, { awake: false, loading: false, error: null, url: '', title: '', icon: null }); end(false); drawn = ''; draw();
+}
+
+// ── every so often ──
+let weighing; function weigh(ms) { clearTimeout(weighing); weighing = setTimeout(async () => { if (!focused) return; memory = await ask('memory').catch(() => memory); }, ms); }
+setInterval(() => { if (paintSky()) { ui.look(); if ($('#view').firstElementChild?.land) ui.paint(true); } tabs.tend(); land(); if (focused) weigh(0); }, 30000);
+
+// ── off we go ──
+info = await connect(); dark = info.dark; max = info.max; ui.uncounted = info.uncounted; document.documentElement.dataset.os = info.os; if (info.os === 'linux') onLinux(); await load();
+for (const d of S.downloads) if (d.state === 'InProgress') { d.state = 'Interrupted'; d.why = 'NetworkDisconnected'; }
+await refresh(); K.os = info.os === 'windows' ? 'Windows' : 'Linux'; ui.look(); tell('keys', { keys: Object.keys(KEYS) }); tellSafety(); tell('dl.set', { ask: S.settings.askWhere, folder: S.settings.folder });
+tabs.restore(info.urls || []); if (!S.settings.met && !info.urls?.length) ui.view = 'setup'; draw(); requestAnimationFrame(() => sit(true)); tell('focus', { page: !covered() }); weigh(1500); setTimeout(() => { land(); trim(); }, 4000);
