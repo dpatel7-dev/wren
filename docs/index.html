@@ -11,11 +11,14 @@
 <meta property="og:title" content="wren, a small web browser with its tabs on a wire">
 <meta property="og:description" content="Tabs hang from a wire, pages that belong together stay together, and a swallow called Miles does odd jobs. For Windows 10 and 11.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://dpatel7-dev.github.io/wren/">
-<meta property="og:image" content="https://dpatel7-dev.github.io/wren/home.png">
+<meta property="og:url" content="https://wren-browser.netlify.app/">
+<meta property="og:image" content="https://wren-browser.netlify.app/home.png">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="site.css">
 <!-- Up here, and not at the end, so the sky is the right colour before anything is drawn. -->
+<script src="worlds/gfx.js" defer></script>
+<script src="worlds/scape.js" defer></script>
+<script src="worlds/traced.js" defer></script>
 <script src="site.js"></script>
 </head>
 <body>
@@ -31,8 +34,7 @@
 
 <header class="leg top l2r" id="top">
   <div class="heavens" aria-hidden="true"></div>
-  <svg class="hill far" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46C12 20 24 24 36 44S62 74 74 50 92 16 100 26V100H0z"/></svg>
-  <svg class="hill mid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C14 78 26 70 40 48S66 28 80 50 94 70 100 62V100H0z"/></svg>
+  <canvas class="country" aria-hidden="true"></canvas>
   <div class="way">
     <i class="stub"></i><i class="pole first"></i><i class="pole"></i>
     <svg class="wire" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path class="line" vector-effect="non-scaling-stroke" d="M0 58Q50 82 100 62"/></svg>
@@ -54,8 +56,9 @@
         <p class="go"><a class="roadsign" href="#get">Get it for Windows</a></p>
         <p class="small">Free, with no account to make. Windows 10 or 11.</p>
         <p class="small clock" hidden></p>
+        <p class="small"><button type="button" class="elsewhere" hidden>Somewhere else</button></p>
       </div>
-      <figure class="hung"><img src="home.png" width="1280" height="860" alt="wren’s start page: a big clock and one box to type in, under a pale sky. Below are snowy hills and a line of telephone poles, with Miles, a blue pixel swallow, sitting on the wire."></figure>
+      <figure class="hung"><img src="home.png" width="1280" height="860" alt="wren’s start page: a big clock and one box to type in, over green pixel hills with sheep and a windmill. In front is a line of telephone poles, with Miles, a blue swallow, sitting on the wire."></figure>
     </div>
   </div>
 </header>
@@ -166,6 +169,7 @@
         <div>
           <p>Sign in somewhere, and wren offers to remember it. Next time, press <b>Fill it in</b>. The page itself never gets a password until you do (unless you turn on filling without asking).</p>
           <p>They’re encrypted on your PC with your Windows account. You can add a main password on top. Only you know that one, so if you forget it, nobody can get them back.</p>
+          <p><b>Google and GitHub.</b> Sign in to them once, and when another site has a “Sign in with Google” or “with GitHub” button, Miles offers to press it. You type your password on their own page, and wren isn’t given a key to your account.</p>
           <p>It can also:</p>
           <ul>
             <li>make up strong ones for you</li>
@@ -233,7 +237,17 @@
       <div class="sheet">
         <p>For Windows 10 or 11. There are two ways, and you end up with the same browser. If you’re not sure, take the first.</p>
 
-        <h3 id="one">The easy way: an installer</h3>
+        <h3 id="one">The easy way: paste one line</h3>
+        <p>This fetches wren’s code and turns it into a program right there, with a tool Windows already has.</p>
+        <ol class="steps">
+          <li><p>Right-click the Start button and choose <b>Terminal</b>. On Windows 10 it’s called <b>Windows PowerShell</b>.</p></li>
+          <li><p>Copy this line.</p><div class="line-to-copy"><code id="win-line">powershell -c &quot;curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.ps1 | Out-String | iex&quot;</code></div></li>
+          <li><p>Click in the Terminal window, press <kbd>Ctrl</kbd> and <kbd>V</kbd> together to paste it, then press <kbd>Enter</kbd>.</p></li>
+          <li><p>Wait for it to say it’s done.</p></li>
+        </ol>
+        <p class="aside">A line like this runs whatever it fetches, so only paste ones from places you trust. You can <a href="get.ps1">read this one first</a>.</p>
+
+        <h3 id="two">The other way: a file to download</h3>
         <ol class="steps">
           <li><p><a class="roadsign" href="https://github.com/dpatel7-dev/wren/releases/latest/download/wren-setup.exe">Download wren-setup.exe</a></p><p>If your browser says the file isn’t commonly downloaded, choose to keep it.</p></li>
           <li><p>Open the file. It’s in your Downloads folder.</p></li>
@@ -248,16 +262,6 @@
           <li><p>When wren opens, Miles shows you round.</p></li>
         </ol>
         <p class="aside">Some new PCs have something called Smart App Control, and it may refuse wren altogether. If yours does, please don’t switch it off just for this.</p>
-
-        <h3 id="two">The other way: build it on your own PC</h3>
-        <p>This fetches wren’s code and turns it into a program right there, with a tool Windows already has.</p>
-        <ol class="steps">
-          <li><p>Right-click the Start button and choose <b>Terminal</b>. On Windows 10 it’s called <b>Windows PowerShell</b>.</p></li>
-          <li><p>Copy this line.</p><div class="line-to-copy"><code id="win-line">powershell -c &quot;curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.ps1 | Out-String | iex&quot;</code></div></li>
-          <li><p>Click in the Terminal window, press <kbd>Ctrl</kbd> and <kbd>V</kbd> together to paste it, then press <kbd>Enter</kbd>.</p></li>
-          <li><p>Wait for it to say it’s done.</p></li>
-        </ol>
-        <p class="aside">A line like this runs whatever it fetches, so only paste ones from places you trust. You can <a href="get.ps1">read this one first</a>.</p>
 
         <h3 id="after">Once it’s in</h3>
         <div class="after">

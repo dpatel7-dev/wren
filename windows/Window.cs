@@ -164,7 +164,8 @@ namespace wren
                 case "tab.zoom": (await Get(id)).C.ZoomFactor = Math.Max(0.25, Math.Min(5, m.Num("zoom", 1))); return true;
                 case "tab.mute": (await Get(id)).V.IsMuted = m.Yes("yes"); return true;
                 case "tab.find": await (await Get(id)).Find(m.Str("text"), m.Yes("back"), m.Yes("again")); return true;
-                case "tab.eval": return await (await Get(id)).Eval(m.Str("code"));
+                case "tab.eval": return await (await Get(id)).Eval(m.Str("code"), m.Yes("hand"));
+                case "accounts": return await Accounts();
                 case "tab.past": return await (await Get(id)).Past();
                 case "tab.rest": return await (await Get(id)).Rest();
                 case "tab.print": (await Get(id)).V.ShowPrintUI(CoreWebView2PrintDialogKind.Browser); return true;
@@ -191,6 +192,14 @@ namespace wren
                 case "copy": { var t = m.Str("text", ""); if (t != "") Clipboard.SetText(t); return true; }
             }
             throw new Exception("wren doesn't know how to " + what);
+        }
+        /// <summary>Signed in to Google? To GitHub? Yes or no, going by whether their "you're in" cookie is there. What's in it stays here.</summary>
+        async Task<object> Accounts()
+        {
+            var c = ui.CoreWebView2.CookieManager; bool google = false, github = false;
+            foreach (var x in await c.GetCookiesAsync("https://accounts.google.com/")) if (x.Name == "SID") google = true;
+            foreach (var x in await c.GetCookiesAsync("https://github.com/")) if (x.Name == "logged_in" && x.Value == "yes") github = true;
+            return new Map { { "google", google }, { "github", github } };
         }
         static HashSet<string> Set(List<object> l) { var s = new HashSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var o in l) if (o is string) s.Add((string)o); return s; }
         static string Version() { try { return File.ReadAllText(Path.Combine(Files.App, "VERSION")).Trim(); } catch { return "0"; } }

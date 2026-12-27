@@ -39,7 +39,7 @@ export function menu(at, items, { small, up, closed } = {}) {
   m.replaceChildren(...items.filter(Boolean).map(i => {
     if (i === '-') return h('hr'); if (typeof i === 'string') return h('p', i);
     const [pic, name, run, o = {}] = i;
-    return h('button.row', { role: 'menuitem', onclick: () => { hush('menu'); run(); } }, icon(pic), h('span', name, o.hint && h('small', o.hint)), o.key && h('kbd', o.key), o.on && icon('check'));
+    return h('button.row', { role: 'menuitem', title: o.title || null, onclick: () => { hush('menu'); run(); } }, icon(pic), h('span', name, o.hint && h('small', o.hint)), o.key && h('kbd', o.key), o.on && icon('check'));
   }));
   m.hidden = false;
   const r = at instanceof Element ? at.getBoundingClientRect() : { left: at.x, top: at.y, bottom: at.y }, w = m.offsetWidth, k = m.offsetHeight;

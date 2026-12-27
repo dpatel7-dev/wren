@@ -108,8 +108,11 @@ namespace wren
         static string half; Task<object> InPage(string call) { half = half ?? File.ReadAllText(Path.Combine(Files.App, "ui", "login.js")); return Eval("(() => {" + half + "\nreturn " + call + "; })()"); }
         /// <summary>The site, if this is a place a password may be used at all: over a private connection, or on this very PC.</summary>
         string Trusted() { Uri u; if (!Uri.TryCreate(V.Source, UriKind.Absolute, out u) || !(u.Scheme == "https" || u.Scheme == "http" && u.IsLoopback)) return null; return Vault.SiteOf(V.Source); }
+        /// <summary>A page of search results. Nobody signs in there, so there's nothing to look for, and it's left to load in peace.</summary>
+        bool Results() { return System.Text.RegularExpressions.Regex.IsMatch(V.Source ?? "", @"\Ahttps://(www\.google\.[a-z.]+/(search|sorry)|duckduckgo\.com/|www\.bing\.com/search|search\.brave\.com/|www\.ecosia\.org/search|www\.startpage\.com/)"); }
         async void Signs(int mine, int wait, bool again)
         {
+            if (Results()) return;
             try
             {
                 await Task.Delay(wait); if (closed || mine != turn || V.IsSuspended) return; var site = Trusted(); if (site == null) return; var l = await InPage("look()") as Map; if (l == null || mine != turn || closed) return; var mineHere = win.Vault.For(site);
@@ -120,7 +123,7 @@ namespace wren
         }
         async void Watch(int mine)
         {
-            if (Private) return;
+            if (Private || Results()) return;
             try
             {
                 while (mine == turn && !closed && win.Keep && Trusted() != null)
@@ -242,11 +245,11 @@ namespace wren
 
         // ── asking the page something, in wren's own world ──
         async Task<Map> Tool(string method, Map m) { return Json.Read(await V.CallDevToolsProtocolMethodAsync(method, Json.Write(m))); }
-        public async Task<object> Eval(string code)
+        public async Task<object> Eval(string code, bool hand = false)
         {
             var frame = (await Tool("Page.getFrameTree", new Map())).Sub("frameTree").Sub("frame").Str("id");
             var world = (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "wren" } })).Num("executionContextId");
-            var r = await Tool("Runtime.evaluate", new Map { { "expression", code }, { "contextId", world }, { "awaitPromise", true }, { "returnByValue", true } });
+            var r = await Tool("Runtime.evaluate", new Map { { "expression", code }, { "contextId", world }, { "awaitPromise", true }, { "returnByValue", true }, { "userGesture", hand } });
             if (r.ContainsKey("exceptionDetails")) throw new Exception(r.Sub("exceptionDetails").Sub("exception").Str("description", "the page said no"));
             object v; r.Sub("result").TryGetValue("value", out v); return v;
         }

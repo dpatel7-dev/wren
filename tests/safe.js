@@ -37,6 +37,10 @@
     view('passwords'); ok('the page lists them', await until(() => document.querySelectorAll('.login').length >= 4)); ok('with none of them showing', !/right-horse|abc/.test($('#view').innerHTML)); view(null);
   }
 
+  // the other doors: Google and GitHub
+  const door = await go('/auth/signin'); ok('finds the other ways in', JSON.stringify((await P.inPage(door.id, P.doors)).sort()) === '["github","google"]'); await P.byHand(door.id, P.doors, 'github'); ok('and presses the right one', await until(() => door.title === 'github'));
+  const story = await go('/story'); ok('but only on a page for signing in', (await P.inPage(story.id, P.doors)).length === 0); const acc = await ask('accounts'); ok('nobody is signed in on a new wren', acc.google === false && acc.github === false); view('accounts'); ok('the accounts page says so', await until(() => /Not signed in/.test($('#view').innerText))); view(null);
+
   // private connections
   S.settings.https = true; G.tellSafety(); const h = tabs.open({ url: 'http://example.com/' }); ok('an open address is tried privately', await until(() => h.url === 'https://example.com/' && h.shown && !h.loading, 12000));
   const plain = tabs.open({ url: 'http://neverssl.com/' }); ok('asks before an open one', await until(() => plain.error?.why === 'NoHttps' && /isn.t private/.test($('.oops')?.innerText || ''), 14000)); [...document.querySelectorAll('.oops button')].find(b => /Go in anyway/.test(b.innerText))?.click(); ok('and goes in if you say so', await until(() => plain.shown && !plain.error && plain.url.startsWith('http://'), 12000)); ok('saying it is not private', await until(() => /Not private/.test($('#addr').innerText)));

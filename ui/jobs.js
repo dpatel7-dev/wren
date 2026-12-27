@@ -3,8 +3,8 @@
 import { ask, tell } from './host.js';
 import { S, save } from './store.js';
 import { T, now, open, pick, close, arrange, put, sleep, changed, zapsFor, pathOf } from './tabs.js';
-import { inPage, read, show, zap, unzap, hide } from './page.js';
-import { gist, forage, spare, grouped, laters, site, family, count, size } from './brain.js';
+import { inPage, byHand, read, show, zap, unzap, hide, pop } from './page.js';
+import { gist, forage, spare, grouped, laters, site, family, count, size, plain } from './brain.js';
 import { HOSTS } from './block.js';
 import { h, $ } from './icons.js';
 import { ui, menu, menuOpen, say, hush, panel, unpanel, view } from './ui.js';
@@ -113,11 +113,20 @@ function guardHere(t) {
   tell('guard', guard()); tell('tab.reload', { id: t.id }); say(off ? `Watching over ${s} again.` : `I’ll let everything through on ${s}.`);
 }
 
+/** The address without the bits that follow you around. */
+function clean_link(t) { if (!t?.url) return; const u = plain(t.url); tell('copy', { text: u }); bird.act('carry', 1200); say(u.length < t.url.length ? 'Copied, without the tracking bits.' : 'Copied.', {}, 3000); }
+async function popOut(t) {
+  let r; try { r = await byHand(t.id, pop); } catch { r = 'cannot'; }
+  if (r === 'none') say('I can’t see a video on this page. Start it playing, then ask me again.'); else if (r === 'cannot') say('This video won’t come out of its page.'); else if (r === 'out') { bird.act('happy', 900); say('There. Ask me again to put it back.', {}, 4000); }
+}
+
 export const JOBS = [
   { id: 'gist', name: 'Bird’s-eye view', hint: 'The sentences that matter, and a way to look for the rest', icon: 'gist', words: 'gist summary summarize summarise tldr short key points outline ask', when: page, run: gistOf },
   { id: 'clean', name: 'Clear skies', hint: 'Just the words and pictures, none of the clutter', icon: 'book', words: 'clean up reader reading mode view article plain', when: page, run: clean },
   { id: 'aloud', name: 'Sing it to me', hint: 'Reads the page out loud', icon: 'voice', words: 'read aloud speak listen voice', when: page, run: aloud },
   { id: 'zap', name: 'Peck something off', hint: 'Click anything on the page, and it stays gone', icon: 'zap', words: 'take remove hide zap block element banner popup annoying', when: page, run: take },
+  { id: 'pop', name: 'Pop the video out', hint: 'In a little window that stays on top', icon: 'film', words: 'video picture in picture pip float watch', when: page, run: popOut },
+  { id: 'link', name: 'Copy a clean link', hint: 'The address, without the bits that follow you around', icon: 'link', words: 'copy link address url share', when: t => !!t?.url, run: clean_link },
   { id: 'later', name: 'Send it off, back later', hint: 'Closes this page now, and it flies back when you say', icon: 'clock', words: 'bring back snooze remind tomorrow migrate', when: t => !!t?.url && !t.private, run: t => later(t) },
   { id: 'tidy', name: 'Line up the tabs', hint: 'Closes double and empty ones, and puts each site’s together', icon: 'broom', words: 'tidy tabs clean close duplicate sort group organise organize', run: tidy },
   { id: 'nap', name: 'Settle the others', hint: 'Puts your other tabs to sleep, and gives back their memory', icon: 'nap', words: 'sleep memory ram free slow suspend hibernate', when: () => T.list.some(t => t.awake && t.id !== T.now), run: napAll },
@@ -129,11 +138,11 @@ export const job = id => id === 'guard' ? guardHere(now()) : JOBS.find(j => j.id
 export function jobs() {
   if (menuOpen()) return hush('menu');
   const t = now(), here = page(t) && !ui.view, s = t?.url ? site(t.url) : '', zaps = here && zapsFor(t).length, free = S.settings.allow.includes(s);
-  const row = j => [j.icon, j.name, () => j.run(t), { hint: j.hint }], fits = JOBS.filter(j => !j.when || j.when(t)), mine = here ? fits.filter(j => j.when === page || j.id === 'later') : [], rest = fits.filter(j => j.when !== page && j.id !== 'later');
+  const row = j => [j.icon, j.name, () => j.run(t), { title: j.hint }], fits = JOBS.filter(j => !j.when || j.when(t)), mine = here ? fits.filter(j => j.when === page || /later|link/.test(j.id)) : [], rest = fits.filter(j => j.when !== page && !/later|link/.test(j.id));
   menu(bird.el, [
     ...mine.map(row),
     here && zaps && ['reload', `Put back what I pecked off (${zaps})`, () => putBack(t)],
-    here && S.settings.guard && ['shield', free ? 'Watch over this site again' : ui.uncounted ? 'Chasing off ads and trackers' : t.blocked ? `Chased off ${count(t.blocked, 'ad or tracker', 'ads and trackers')}` : 'No ads or trackers here', () => guardHere(t), { hint: free ? 'It’s letting everything through now' : 'Site not working? Click to let everything through' }],
+    here && S.settings.guard && ['shield', free ? 'Watch over this site again' : ui.uncounted ? 'Chasing off ads and trackers' : t.blocked ? `Chased off ${count(t.blocked, 'ad or tracker', 'ads and trackers')}` : 'No ads or trackers here', () => guardHere(t), { title: free ? 'It’s letting everything through now' : 'Site not working? Click to let everything through' }],
     here && '-', ...rest.map(row),
   ]);
 }

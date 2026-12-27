@@ -2,6 +2,8 @@
 // stand on its own, because only its text goes over. Whatever comes back is only ever used as words, never as HTML.
 import { ask } from './host.js';
 
+/** The same, as if you had clicked the page yourself. Only for when you did click something. */
+export const byHand = (id, f, ...args) => ask('tab.eval', { id, hand: true, code: `(${f})(${args.map(a => JSON.stringify(a) ?? 'undefined').join(',')})` });
 export const inPage = (id, f, ...args) => ask('tab.eval', { id, code: `(${f})(${args.map(a => JSON.stringify(a) ?? 'undefined').join(',')})` });
 
 /** The article, without what's around it. */
@@ -90,4 +92,22 @@ export function fold() {
   const bare = e => !(e.innerText || '').replace(/advertis\w*|sponsored|ad(?!\w)/gi, '').trim() && !e.querySelector('img,video,canvas,input,textarea,button,audio,iframe[src]:not([src="about:blank"])');
   const once = () => { for (let e of document.querySelectorAll(slots)) { if (e.offsetHeight > 0 && !bare(e)) continue; while (e.parentElement && e.parentElement !== document.body && !/^(main|article|body)$/i.test(e.parentElement.tagName) && bare(e.parentElement)) e = e.parentElement; e.style.setProperty('display', 'none', 'important'); } };
   once(); for (const ms of [900, 2600, 6000]) setTimeout(once, ms);
+}
+
+/** Is there a "Sign in with Google" or "with GitHub" on this page, and is this a page for signing in? knock: press that one. */
+export function doors(knock) {
+  const seen = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.disabled, found = {};
+  const place = /(^|[\/_-])(log-?in|sign-?in|sign-?up|auth|register|join|session|sso)([\/_.-]|$)/i.test(location.pathname) || !!document.querySelector('input[type=password]'); if (!place) return [];
+  for (const e of document.querySelectorAll('a,button,[role=button],input[type=submit]')) {
+    if (!seen(e)) continue; const says = [e.innerText, e.value, e.getAttribute('aria-label'), e.title, e.querySelector('img')?.alt].find(x => x?.trim())?.trim().replace(/\s+/g, ' ') || '', to = e.href || e.form?.action || ''; if (says.length > 60) continue;
+    for (const [who, name, way] of [['google', /\bgoogle\b/i, /accounts\.google\.com\/(o\/oauth2|signin\/oauth)|\/(auth|oauth|login|connect|social)[\w\/-]*\/google/i], ['github', /\bgithub\b/i, /github\.com\/login\/oauth|\/(auth|oauth|login|connect|social)[\w\/-]*\/github/i]])
+      if (!found[who] && (way.test(to) || name.test(says) && (/\b(sign|log|continue|join|register|connect|use)\b/i.test(says) || says.toLowerCase() === who))) found[who] = e;
+  }
+  if (knock) { found[knock]?.click(); return !!found[knock]; } return Object.keys(found);
+}
+/** The biggest video on the page, in a little window that stays on top. Again, and it goes back. */
+export async function pop() {
+  if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'back'; }
+  const size = v => v.clientWidth * v.clientHeight * (v.paused ? 1 : 9), v = [...document.querySelectorAll('video')].filter(v => v.readyState > 0 && size(v) > 0).sort((a, b) => size(b) - size(a))[0]; if (!v) return 'none';
+  if (!document.pictureInPictureEnabled || !v.requestPictureInPicture) return 'cannot'; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'out';
 }

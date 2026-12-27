@@ -3,7 +3,7 @@
 import { tell, ask, on } from './host.js';
 import { S, save, visited, remember } from './store.js';
 import { inPage, probe, scroll, hide, read, fold } from './page.js';
-import { site, plain, tripName, belongs, stretches } from './brain.js';
+import { site, plain, tripName, belongs, stretches, asked } from './brain.js';
 
 export const T = { list: [], now: null, closed: [], trips: {} }; // trips: what's known about each one: { name, folded }
 export const now = () => T.list.find(t => t.id === T.now) || null;
@@ -22,13 +22,17 @@ export function open({ url = '', behind = false, private: priv = false, from = n
   if (url) wake(t); if (!behind) pick(t.id); else tellAll('list'); keep(); return t;
 }
 export function pick(id) {
-  const t = by(id); if (!t) return; const old = now(); if (old) old.at = Date.now(); if (old && old !== t && !old.url && !old.awake) T.list.splice(T.list.indexOf(old), 1); t.at = Date.now(); T.now = id;
+  const t = by(id); if (!t) return; const old = now(); if (old) old.at = Date.now(); if (old && old !== t && !old.url && !old.awake) { cool(old); T.list.splice(T.list.indexOf(old), 1); } t.at = Date.now(); T.now = id;
   if (t.url && !t.awake) wake(t); if (t.awake) { t.resting = false; tell('tab.show', { id }); } else tell('tab.show', { id: null }); tellAll('now', t); keep();
 }
+/** You've begun to type, so you'll want a page in a moment. Making one takes a while, and this way it's done by the time you press Enter. */
+export function warm(t = now()) { if (!t || t.awake || t.url || t.warm) return; t.warm = true; tell('tab.new', { id: t.id, private: t.private }); }
+/** Never mind. */
+export function cool(t) { if (!t?.warm) return; t.warm = false; tell('tab.close', { id: t.id }); }
 /** Start its page again, where it was. */
 function wake(t) {
   if (t.awake) return; t.awake = true; t.shown = false; t.loading = true; t.error = null; t.wakeTo = t.y; t.woken = !!t.past.length || !!t.future.length;
-  tell('tab.new', { id: t.id, url: t.url, private: t.private }); if (t.zoom !== 1) tell('tab.zoom', { id: t.id, zoom: t.zoom }); if (t.muted) tell('tab.mute', { id: t.id, yes: true });
+  if (t.warm) { t.warm = false; tell('tab.go', { id: t.id, url: t.url }); } else tell('tab.new', { id: t.id, url: t.url, private: t.private }); if (t.zoom !== 1) tell('tab.zoom', { id: t.id, zoom: t.zoom }); if (t.muted) tell('tab.mute', { id: t.id, yes: true });
 }
 export function go(url, t = now()) {
   if (!t) return open({ url }); t.error = null; t.y = 0; t.wakeTo = 0; t.http = null;
@@ -36,7 +40,7 @@ export function go(url, t = now()) {
 }
 export function close(id, quiet) {
   const t = by(id); if (!t) return; const i = T.list.indexOf(t); if (t.url && !t.private) { T.closed.push({ ...t, awake: false, at_: i }); if (T.closed.length > 30) T.closed.shift(); }
-  T.list.splice(i, 1); if (t.awake) tell('tab.close', { id });
+  T.list.splice(i, 1); cool(t); if (t.awake) tell('tab.close', { id });
   if (T.now === id) { const next = (t.from && by(t.from)) || T.list[i] || T.list[i - 1]; T.now = null; if (next) pick(next.id); else open(); } if (!quiet) tellAll('list'); keep();
 }
 export function reopen() { const t = T.closed.pop(); if (!t) return null; const x = make({ ...t, id: fresh(), loading: false, sound: false, resting: false, shown: false }), mate = T.list.findLastIndex(y => y.trip === x.trip && !y.pinned); T.list.splice(mate >= 0 ? mate + 1 : gap(Math.min(t.at_, T.list.length)), 0, x); pick(x.id); return x; }
@@ -117,7 +121,7 @@ on('tab.start', m => {
 });
 on('tab.shown', m => { const t = by(m.id); if (!t) return; if (m.error) { t.broken = true; return; } t.error = null; t.shown = true; tellAll('shown', t); });
 on('tab.url', m => {
-  const t = by(m.id); if (!t || !m.url || m.url === 'about:blank' && t.url) return; const other = plain(m.url) !== plain(t.url); t.back = m.back; t.fwd = m.fwd;
+  const t = by(m.id); if (!t || !m.url || t.warm || m.url === 'about:blank' && t.url) return; const other = plain(m.url) !== plain(t.url); t.back = m.back; t.fwd = m.fwd;
   if (other && t.url && site(m.url) !== site(t.url)) t.icon = null; if (m.url !== t.url) { t.url = m.url; if (other) { t.note = null; if (!t.loading && t.awake) seen(t); } } tellAll('url', t); keep();
 });
 on('tab.title', m => { const t = by(m.id); if (!t) return; t.title = m.title; tellAll('list'); if (t.id === T.now) tellAll('title', t); keep(); });
@@ -125,7 +129,7 @@ on('tab.icon', m => { const t = by(m.id); if (!t) return; t.icon = m.icon; tellA
 on('tab.sound', m => { const t = by(m.id); if (!t) return; t.sound = m.playing; t.muted = m.muted; tellAll('list'); });
 on('tab.zoom', m => { const t = by(m.id); if (!t || Math.abs(t.zoom - m.zoom) < .01) return; t.zoom = m.zoom; tellAll('zoom', t); keep(); });
 on('tab.blocked', m => { const t = by(m.id); if (!t) return; S.count.blocked += Math.max(0, m.n - t.blocked); t.blocked = m.n; save('count', 5000); tellAll('blocked', t); });
-on('tab.dom', m => { const t = by(m.id); if (!t) return; const z = zapsFor(t); if (z.length) inPage(t.id, hide, z).catch(() => {}); if (S.settings.guard && !S.settings.allow.includes(site(t.url)) && /^http/.test(t.url)) inPage(t.id, fold).catch(() => {}); tellAll('dom', t); });
+on('tab.dom', m => { const t = by(m.id); if (!t) return; const z = zapsFor(t); if (z.length) inPage(t.id, hide, z).catch(() => {}); if (S.settings.guard && !S.settings.allow.includes(site(t.url)) && /^http/.test(t.url) && !asked(t.url)) inPage(t.id, fold).catch(() => {}); tellAll('dom', t); });
 on('tab.done', m => {
   const t = by(m.id); if (!t) return; if (t.retry && !m.ok) return; t.loading = false;
   if (t.broken && /^Cert/.test(m.why)) { risky.add(new URL(t.goal || t.url).host); t.shown = true; tellAll('shown', t); } // the engine's own warning says it best, and has the way past it

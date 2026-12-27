@@ -483,6 +483,8 @@ class Window:
             what = m.get('do', '')
             if what == 'tab.eval':
                 self.page(m).eval(m['code'], answer)
+            elif what == 'accounts':
+                self.accounts(answer)
             elif what == 'site.forget':
                 self.forget_site(m.get('host') or '', answer)
             elif what == 'clear':
@@ -723,6 +725,21 @@ class Window:
             n = name.get(p, ''); k = 'window' if p == os.getpid() else 'Renderer' if n.startswith('WebKitWebProc') else 'Utility'
             all += b; kinds[k] = kinds.get(k, 0) + b
         return {'all': all, 'tabs': {}, 'kinds': kinds}
+
+    def accounts(self, answer):
+        """Signed in to Google? To GitHub? Yes or no, going by whether their "you're in" cookie is there."""
+        c = self.main.get_cookie_manager()
+
+        def names(c, r):
+            try:
+                return [(x.get_name(), x.get_value()) for x in c.get_cookies_finish(r)]
+            except GLib.Error:
+                return []
+
+        def google(c, r):
+            yes = any(n == 'SID' for n, _ in names(c, r))
+            c.get_cookies('https://github.com/', None, lambda c, r: answer({'google': yes, 'github': ('logged_in', 'yes') in names(c, r)}))
+        c.get_cookies('https://accounts.google.com/', None, google)
 
     def forget_site(self, host, answer):
         """Everything one site has kept here: cookies, storage and copies of its pages."""

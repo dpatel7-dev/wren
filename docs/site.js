@@ -32,6 +32,20 @@
     }
     draw();
 
+    // the country at the top: the same moving pictures as in the browser (../ui/worlds), and only while you can see them
+    const canvas = document.querySelector('canvas.country'), g = canvas.getContext('2d'), worlds = ['hills', 'mountains', 'beach', 'city', 'forest', 'autumn', 'desert', 'garden', 'ice', 'deep', 'meadow', 'pond'];
+    let at = Math.floor(Math.random() * worlds.length), scape = null, last = 0, on_ = false, seen = true;
+    const paint = () => {
+      const box = canvas.parentNode, cell = Math.max(2, Math.round(innerWidth / 440)), W = Math.ceil(box.clientWidth / cell), H = Math.ceil(box.clientHeight / cell); canvas.width = W; canvas.height = H; canvas.style.width = W * cell + 'px'; canvas.style.height = H * cell + 'px';
+      try { scape = new window.DiceGfx.Scape({ world: worlds[at], night: /night|dusk/.test(root.dataset.sky), W, H, seed: 'wren' + at, traced: true }); scape.draw(g, performance.now() / 1000, still.matches); } catch { scape = null; } go();
+    };
+    const go = () => { if (!on_ && scape && seen && !still.matches) { on_ = true; requestAnimationFrame(tick); } };
+    const tick = t => { if (!seen || document.hidden || still.matches || !scape) { on_ = false; return; } if (t - last >= 48) { last = t; scape.draw(g, t / 1000, false); } requestAnimationFrame(tick); };
+    if (window.DiceGfx?.Scape) {
+      paint(); let wait = 0; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(paint, 200); }); document.addEventListener('visibilitychange', go); new IntersectionObserver(l => { seen = l[0].isIntersecting; go(); }).observe(canvas);
+      const more = document.querySelector('.elsewhere'); more.hidden = false; more.onclick = () => { at = (at + 1) % worlds.length; paint(); };
+    }
+
     // the jobs: the first one is shown to begin with
     const first = document.getElementById('j-gist'); if (first && !document.querySelector('input[name=job]:checked')) first.checked = true;
 

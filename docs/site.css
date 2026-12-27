@@ -61,3 +61,8 @@ h2 { font-size: clamp(28px, 3.6vw, 40px); margin: 0 0 18px; color: var(--ink); }
 
 .home .way { height: 330px; } .house { position: absolute; left: 34%; bottom: 0; width: 130px; } .home .hill { top: auto; bottom: 0; height: 330px; z-index: -1; } .wall { fill: #f4ede2; } .roof { fill: #a5543f; } .glass { fill: #ffd98a; } .smoke { fill: #8b98a3; opacity: .5; } .ground { background: var(--wood); color: #dfe8ee; text-align: center; padding: 26px 24px; font-size: 15px; } .ground p { margin: 0 0 4px; } .ground a { color: #fff; }
 @media (max-width: 860px) { .hello, .sidebyside, .jobs, .pass, dl, .after { grid-template-columns: minmax(0, 1fr); } .hello { gap: 50px; } .sheet { padding: 24px 20px; } .way { padding-inline: 16px; } .tag.wide { display: none; } .trip.still, .demo .tag:nth-of-type(n+4) { display: none; } .pole { display: none; } .mock { order: -1; } }
+
+/* the country at the top */
+.country { position: absolute; left: 0; top: 0; z-index: -1; image-rendering: pixelated; } .top { overflow: hidden; } .top .way { padding-bottom: 130px; } .top .wire, .top .pole { z-index: 0; }
+.top .words { background: color-mix(in srgb, var(--paper) 94%, transparent); color: var(--ink); padding: 28px 30px 24px; border-radius: 10px; } .top h1 { font-size: clamp(30px, 3.6vw, 44px); }
+.elsewhere { font: 600 14px var(--road); color: var(--blue); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

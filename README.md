@@ -8,7 +8,7 @@ jobs. For Windows, and for Linux if you don't mind being the first to try it.
 wren has no web engine of its own to carry around. It uses the one your computer already has: Microsoft WebView2 on Windows, WebKitGTK
 on Linux.
 
-![The start page: a big clock and one box to type in, under a pale sky. Miles, a blue pixel swallow, sits on a telephone wire over snowy hills.](docs/home.png)
+![The start page: a big clock and one box to type in, over green pixel hills with sheep and a windmill. Miles, a blue swallow, sits on a telephone wire.](docs/home.png)
 
 ## Get it
 
@@ -33,6 +33,14 @@ run `install.ps1` or `install.sh` from its folder instead.
 
 > **Untested on a real Linux computer.** Its own tests pass on Ubuntu 24.04 on a machine without a screen. Nobody has sat down and used it.
 
+The install page, with pictures and every step, is at [wren-browser.netlify.app](https://wren-browser.netlify.app/).
+
+## The country
+
+Behind the start page is a small moving country, painted in big pixels: windy hills, a city, the sea floor, nine more. It's a different one each
+day unless you pick your own, and it goes dark when it does where you are. The paintings are from
+[DiceBoot](https://github.com/dpatel7-dev/DiceBoot).
+
 ## Trips
 
 Open a link from a page, and the two hang side by side as a trip, with one sign and one name. Fold a trip up when it's in the way. Set it down
@@ -50,6 +58,8 @@ He flies along the wire while a page loads, and it lights up behind him. Click h
 | **Clear skies** | Just the words and pictures, none of the clutter. |
 | **Sing it to me** | Reads the page out loud, with your computer's own voice. |
 | **Peck something off** | Click anything on the page, and it stays gone. |
+| **Pop the video out** | Puts a video in a little window that stays on top. |
+| **Copy a clean link** | The address, without the bits that follow you around. Ctrl + Shift + C does it too. |
 | **Send it off, back later** | Closes the page now, and opens it in an hour, this evening, tomorrow, or on Monday. |
 | **Line up the tabs** | Closes double and empty tabs, and puts each site's together. There's an Undo. |
 | **Settle the others** | Puts your other tabs to sleep, and gives back the memory they were using. |
@@ -62,6 +72,13 @@ None of this uses an AI or a server. Bird's-eye view is the page's own sentences
 One box for addresses, searches, open tabs, saved pages and history. It searches with Google unless you pick another. **Ask an AI** beside it
 opens Google AI Mode, Perplexity, ChatGPT, Claude or Duck.ai with your question filled in. Those are other companies' websites; there's no AI
 inside wren.
+
+Google sometimes stops to check you're a person. wren can't answer that for you, but Miles offers to ask DuckDuckGo instead.
+
+## Google and GitHub
+
+Sign in to them once, on their own pages, under **Accounts**. When another site has a "Sign in with Google" or "with GitHub" button, Miles
+offers to press it. wren only knows whether you're signed in: it never sees that password, and isn't given a key to your account.
 
 ## Passwords (Windows)
 

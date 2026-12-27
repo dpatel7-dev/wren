@@ -12,6 +12,10 @@ export const ASKERS = {
   claude: ['Claude', 'https://claude.ai/new?q='], duck: ['Duck.ai', 'https://duckduckgo.com/?ia=chat&q='],
 };
 export const askAI = (text, who) => (ASKERS[who] || ASKERS.google)[1] + encodeURIComponent(text.trim());
+/** Google's "are you a robot?" page: what you had asked for, or null when it isn't that page. */
+export function sorry(url) {
+  try { const u = new URL(url); if (!/^(www\.|ipv[46]\.)?google\.[a-z.]+$/.test(u.host) || !u.pathname.startsWith('/sorry/')) return null; const c = new URL(u.searchParams.get('continue') || 'x:'); return c.searchParams.get('q')?.trim() || ''; } catch { return url?.includes('google.') && url.includes('/sorry/') ? '' : null; }
+}
 /** What was looked up on this page, if it's a page of search results. */
 export function asked(url) {
   try {
@@ -189,7 +193,7 @@ export function remark({ d = new Date(), name = '', trips = [], away = [], last 
   const h = d.getHours(), day = `${d.getMonth() + 1}/${d.getDate()}`, n = name.trim(), to = n ? ', ' + n : '';
   const hello = { '1/1': `Happy new year${to}.`, '12/24': `Christmas Eve${to}.`, '12/25': `Merry Christmas${to}.`, '12/31': `Last day of the year${to}.` }[day] || (h < 5 ? `Still up${to}?` : h < 12 ? `Morning${to}.` : h < 18 ? `Afternoon${to}.` : h < 22 ? `Evening${to}.` : `Getting late${to}.`);
   const soon = away.filter(b => b.back - d < 432e5).length, t = trips[0];
-  const fact = soon ? `${soon === 1 ? 'One page flies' : soon + ' pages fly'} back to you in the next few hours.` : t ? `“${t.name}” is still on the wire, ${count(t.n, 'tab')}.` : last ? `Last time you stopped at “${last.slice(0, 60)}”.` : 'The wire’s empty. Where to?';
+  const fact = soon ? `${soon === 1 ? 'One page flies' : soon + ' pages fly'} back to you in the next few hours.` : t ? `“${t.name}” is still on the wire, ${count(t.n, 'tab')}.` : last ? `Last time you stopped at “${last.slice(0, 60)}”.` : 'Where to?';
   return [hello, fact];
 }
 

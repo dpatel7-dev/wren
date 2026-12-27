@@ -3,6 +3,8 @@
 // you're on, the wire on the start page, the poles in the setup. While a page is on its way he flies along the wire.
 //
 // Standing still costs nothing: he only runs a clock while he's in the air or in the middle of doing something.
+import { still } from './sky.js';
+
 const F = {
 stand:`
 .............####...
@@ -202,7 +204,7 @@ const flip = el.firstChild, parts = Object.fromEntries(Object.keys(SHADES).map(s
 
 const me = { x: -40, y: 27, k: 2 }; // where his feet are in the window, and how big he is
 let shown = '', right = true, home = null, air = null, raf = 0, pose = '', until = 0, step = 0, hop = 0, idle = 0;
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches, calm = v => Math.round(v);
+const calm = v => Math.round(v);
 
 function wear(k) {
   if (k === shown) return; shown = k; for (const s in parts) parts[s].setAttribute('d', P[k][s]); el.dataset.frame = k;

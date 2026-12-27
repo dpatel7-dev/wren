@@ -5,7 +5,7 @@ import { S, save } from './store.js';
 import { ENGINES, ASKERS, count } from './brain.js';
 import { h, icon, $ } from './icons.js';
 import { ui, view, say } from './ui.js';
-import { scene, heavens } from './sky.js';
+import { scene, country } from './sky.js';
 import { plumage, nameBox, levels, flip, bring, LOOKS } from './views.js';
 import { bring as bringKeys, K } from './keys.js';
 import * as bird from './bird.js';
@@ -35,9 +35,9 @@ function reach() {
     ui.seat(); // the card may have grown, and the poles moved with it
   }; draw(); const t = setInterval(() => { if (!e.isConnected) clearInterval(t); else if (document.hasFocus()) draw(); }, 4000); return e;
 }
-const finish = () => { S.settings.met = true; save('settings'); at = 0; view(null); say(S.settings.name ? `All set, ${S.settings.name}. Click me when you want something.` : 'All set. Click me when you want something.'); };
+const finish = () => { S.settings.met = true; save('settings'); at = 0; view(null); say(`All set${S.settings.name ? ', ' + S.settings.name : ''}. Do you use Google or GitHub? Sign in once, and other sites get quicker too.`, { 'Show me': () => view('accounts'), 'Maybe later': () => {} }, 15000); };
 export function setup() {
-  const land = scene({ poles: POLES }), body = h('div.step'), e = h('div.setup', heavens(), land, body); e.land = land; e.seat = () => innerHeight > 700 && innerWidth > 760 ? land.pole(at, 4) : null; // no room for him beside the card: he waits on the wire at the top
+  const land = scene({ poles: POLES }), body = h('div.step'), e = h('div.setup', country(), land, body); e.land = land; e.seat = () => innerHeight > 700 && innerWidth > 760 ? land.pole(at, 4) : null; // no room for him beside the card: he waits on the wire at the top
   const go = n => { at = Math.max(0, Math.min(STEPS.length - 1, n)); draw(); ui.seat(); };
   const draw = () => { const [title, text, inside] = STEPS[at]; body.replaceChildren(h('div.progress', { role: 'status', 'aria-label': `Step ${at + 1} of ${STEPS.length}` }, STEPS.map((_, i) => h('i' + (i <= at ? '.done' : '')))), h('h1', title), text ? h('p.say', text) : '', h('div.inside', inside()), h('div.feet', at > 0 ? h('button.btn', { onclick: () => go(at - 1) }, 'Back') : h('button.btn.quiet', { onclick: finish }, 'Skip the setup'), h('span'), h('button.btn.main', { onclick: () => at === STEPS.length - 1 ? finish() : go(at + 1) }, at === STEPS.length - 1 ? 'Off we go' : 'Next'))); if (at === 0) setTimeout(() => body.querySelector('input')?.focus(), 400); };
   draw(); return e;

@@ -1,13 +1,13 @@
 // Everything that fills the big area when it isn't a web page: the start page, your lists, settings, the clean view.
 import { ask, tell } from './host.js';
 import { S, save, history, forget, recall } from './store.js';
-import { T, now, go, open, pick, reload, risky, onWire, pickUp, isTrip, nameOf } from './tabs.js';
+import { T, now, go, open, pick, reload, risky, onWire, pickUp, isTrip, nameOf, warm, cool } from './tabs.js';
 import { ENGINES, ASKERS, search, pretty, site, ago, size, fits, count, theirs, plain, around, remark } from './brain.js';
 import { h, icon, face, $ } from './icons.js';
 import { box } from './box.js';
 import { ui, view, say, menu } from './ui.js';
 import { guard, quiet, voices, job } from './jobs.js';
-import { scene, heavens, specks, paintSky } from './sky.js';
+import { scene, country, paintSky, nextWorld, worldNow, WORLDS } from './sky.js';
 import { K, refresh, lockRow } from './keys.js';
 import { LEVELS, level, setLevel, tellSafety, MAY } from './guard.js';
 import { putDown } from './wire.js';
@@ -28,33 +28,35 @@ const clock = d => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2
 /** The place to type: one side looks things up, the other asks an AI. */
 function askBar(t, priv, going) {
   let ai = false; const input = h('input.ask', { type: 'text', spellcheck: false, autocomplete: 'off', 'aria-label': 'Search or address', value: going ? going.host + going.rest : '' }), hits = h('div.hits');
-  const go_ = h('button.send', { title: 'Go', 'aria-label': 'Go', disabled: true, onclick: e => b.send(e) }, icon('fwd')), b = box(input, hits, { priv: () => now()?.private, ai: () => ai, grow: () => { go_.disabled = !input.value.trim(); } });
+  const go_ = h('button.send', { title: 'Go', 'aria-label': 'Go', disabled: true, onclick: e => b.send(e) }, icon('fwd')), b = box(input, hits, { priv: () => now()?.private, ai: () => ai, grow: () => { go_.disabled = !input.value.trim(); if (input.value) warm(t); } });
   const one = h('button', { onclick: e => ai ? turn(false) : choose(e, 'engine', ENGINES) }), two = h('button', { onclick: e => ai ? choose(e, 'ai', ASKERS) : turn(true) });
   const choose = (e, k, all) => { const at = e.currentTarget; menu(at, [k === 'ai' ? 'Who should answer?' : 'Where should I look?', ...Object.entries(all).map(([id, [n]]) => [k === 'ai' ? 'ask' : 'find', n, () => { S.settings[k] = id; save('settings'); turn(ai); }, { on: S.settings[k] === id }])], { small: true }); };
   const turn = v => { ai = v; one.replaceChildren(icon('find', 16), ENGINES[S.settings.engine]?.[0] || 'Google', ai ? '' : icon('dn', 12)); two.replaceChildren(icon('ask', 16), ai ? ASKERS[S.settings.ai]?.[0] || 'Google AI Mode' : 'Ask an AI', ai ? icon('dn', 12) : ''); one.setAttribute('aria-pressed', String(!ai)); two.setAttribute('aria-pressed', String(ai)); input.placeholder = priv ? 'Nothing from this tab is written down' : ai ? 'Ask it like you’d ask a person' : 'Look something up, or type an address'; if (input.value) b.think(); input.focus(); };
-  const swap = () => { const v = input.value; t.private = !t.private; ui.paint(true); const i = $('input.ask'); i.value = v; i.focus(); };
+  const swap = () => { const v = input.value; cool(t); t.private = !t.private; ui.paint(true); const i = $('input.ask'); i.value = v; i.focus(); };
   const e = h('div.askbar', h('div.ways', { role: 'group', 'aria-label': 'How to look' }, one, two, h('button.mask' + (priv ? '.on' : ''), { title: priv ? 'Private: no history, and it forgets you when it closes' : 'Make this tab private', 'aria-pressed': String(priv), onclick: swap }, icon('mask', 16), priv ? 'Private' : '')), h('div.field', input, go_), hits); setTimeout(() => input.isConnected && turn(false)); return e;
 }
+let noting = false;
 /** What's under way: trips on the wire, trips you set down, and pages on their way back. */
 function board() {
   const row = (name, note, pics, f, more) => h('div.trip-row', { role: 'button', tabIndex: 0, onclick: f, onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) f(e); } }, h('div', h('b', name), h('small', note)), h('span.pics', pics), more), faces = l => { const seen = new Set(); return l.filter(x => !seen.has(site(x.url)) && seen.add(site(x.url))).slice(0, 4).map(x => face(x, site(x.url))); };
   const live = onWire().slice(0, 3), kept = S.trips.slice(0, 4), due = S.away.slice().sort((a, b) => a.back - b.back).slice(0, 2), stop = f => e => { e.stopPropagation(); f(); };
+  if (!live.length && !kept.length && !due.length && !S.settings.note && !noting) return null; noting = false;
   const when = at => new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const note = h('textarea.note-to-self', { placeholder: 'Leave yourself a note', 'aria-label': 'A note to yourself', rows: 1, spellcheck: false, value: S.settings.note, oninput: () => { S.settings.note = note.value; save('settings'); fit(); } }), fit = () => { note.style.height = '0'; note.style.height = Math.min(120, note.scrollHeight) + 'px'; }; setTimeout(fit);
   return h('section.board', { 'aria-label': 'What’s under way' },
     live.length > 0 && [h('h2', 'On the wire'), live.map(s => row(s.name, count(s.n, 'tab'), faces(s.tabs), () => { ui.view = null; pick(s.tabs.reduce((a, b) => a.at > b.at ? a : b).id); }, h('button.ib', { title: 'Set it down for later', 'aria-label': 'Set it down for later', onclick: stop(() => putDown(s.trip)) }, icon('book', 16))))],
     kept.length > 0 && [h('h2', 'Set down'), kept.map(p => row(p.name, `${count(p.list.length, 'page')}, ${ago(p.at)}`, faces(p.list), () => { pickUp(p); bird.act('happy', 1000); }, h('button.ib', { title: 'Let it go', 'aria-label': 'Let it go', onclick: stop(() => { const i = S.trips.indexOf(p); S.trips.splice(i, 1); save('trips'); ui.paint(true); say(`Let go of “${p.name}”.`, { Undo: () => { S.trips.splice(i, 0, p); save('trips'); ui.paint(true); } }); }) }, icon('stop', 16))))],
     due.length > 0 && [h('h2', 'Flying back'), due.map(b => row(b.t, when(b.back), face({ icon: b.i }, site(b.u)), () => { S.away = S.away.filter(x => x !== b); save('away'); visit(b.u); }))],
-    !live.length && !kept.length && !due.length && h('p.empty', 'Open a few links from one page and they’ll hang here together as a trip. You can set a trip down, and pick it up another day.'), note);
+    note);
 }
 export function start(t) {
   const priv = !!t?.private, going = t?.loading && t.url ? pretty(t.url) : null, d = new Date(), last = [...history.values()].at(-1)?.t;
   const [hello, fact] = priv ? ['Just between us.', 'This tab leaves no history, and forgets you when it closes.'] : remark({ d, name: S.settings.name, trips: onWire(), away: S.away, last });
-  const favs = [...S.saved.slice(-8).reverse(), ...often()].slice(0, 8), land = scene(), done = [S.count.blocked > 0 && `${S.count.blocked.toLocaleString()} ${S.count.blocked === 1 ? 'ad or tracker' : 'ads and trackers'} kept out`, S.count.back > 1e8 && `${size(S.count.back)} of memory given back`].filter(Boolean).join(', ');
-  const time = h('time', clock(d)), e = h('div.start' + (priv ? '.privy' : ''), heavens(), land, h('div.front',
+  const favs = [...S.saved.slice(-8).reverse(), ...often()].slice(0, 8), land = scene(), side = priv ? null : board();
+  const time = h('time', clock(d)), e = h('div.start' + (priv ? '.privy' : ''), country(priv), land, h('div.front' + (side ? '' : '.solo'),
     h('div.lead', h('div.when', time, h('span', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))), h('p.hello', h('b', hello), ' ', fact), askBar(t, priv, going),
       !priv && favs.length > 0 && h('div.places', favs.map(x => h('button', { title: x.u, onclick: e => visit(x.u, e), onauxclick: e => visit(x.u, e) }, x.i ? face({ icon: x.i }) : pic(x.u), h('span', x.t))))),
-    !priv && board()), done && !priv && h('p.tally', done));
+    side), !priv && h('div.corner', !side && h('button', { onclick: () => { noting = true; ui.paint(true); $('.note-to-self')?.focus(); } }, icon('pen', 15), 'Note'), h('button', { title: 'Somewhere else', onclick: () => { nextWorld(); ui.paint(true); } }, icon('reload', 15), WORLDS[worldNow()])));
   e.land = land; const tick = setInterval(() => { if (!e.isConnected) return clearInterval(tick); const n = clock(new Date()); if (time.textContent !== n) { time.textContent = n; if (paintSky()) ui.paint(true); } }, 5000); return e;
 }
 
@@ -111,7 +113,7 @@ export function downloads() {
 }
 
 // ── settings ──
-const KEYS = [['Ctrl T', 'New tab'], ['Ctrl Shift N', 'New private tab'], ['Ctrl W', 'Close tab'], ['Ctrl Shift T', 'Open the last closed tab again'], ['Ctrl L', 'Type an address'], ['Ctrl Enter', 'Ask an AI what you’ve typed'], ['Ctrl Tab', 'Next tab'], ['Ctrl 1 to 8', 'That tab (9 is the last)'], ['Ctrl F', 'Find on the page'], ['Ctrl D', 'Save this page'], ['Ctrl H', 'History'], ['Ctrl J', 'Downloads'], ['Ctrl Shift K', 'Passwords'], ['Alt M', 'Miles, the bird'], ['Ctrl + − 0', 'Bigger, smaller, normal'], ['F11', 'Full screen'], ['F12', 'The page’s insides']];
+const KEYS = [['Ctrl T', 'New tab'], ['Ctrl Shift N', 'New private tab'], ['Ctrl W', 'Close tab'], ['Ctrl Shift T', 'Open the last closed tab again'], ['Ctrl L', 'Type an address'], ['Ctrl Enter', 'Ask an AI what you’ve typed'], ['Ctrl Tab', 'Next tab'], ['Ctrl 1 to 8', 'That tab (9 is the last)'], ['Ctrl F', 'Find on the page'], ['Ctrl D', 'Save this page'], ['Ctrl Shift C', 'Copy a clean link'], ['Ctrl H', 'History'], ['Ctrl J', 'Downloads'], ['Ctrl Shift K', 'Passwords'], ['Alt M', 'Miles, the bird'], ['Ctrl + − 0', 'Bigger, smaller, normal'], ['F11', 'Full screen'], ['F12', 'The page’s insides']];
 export const LOOKS = [['auto', 'Same as the computer'], ['light', 'Light'], ['dark', 'Dark']];
 /** Three cards for how careful to be. */
 export const levels = (then = () => {}) => { const e = h('div.levels', { role: 'radiogroup', 'aria-label': 'How careful should I be?' }), draw = () => e.replaceChildren(...Object.entries(LEVELS).map(([k, [n, about]]) => h('button', { role: 'radio', 'aria-checked': String(level() === k), onclick: () => { setLevel(k); draw(); then(); } }, h('b', n), h('small', about)))); draw(); return e; };
@@ -121,9 +123,10 @@ export function settings(info, data) {
   const places = () => tell('dl.set', { ask: s.askWhere, folder: s.folder }), others = h('div.btns'); ask('others').then(l => others.replaceChildren(...(l.length ? l.map(b => h('button.btn', { onclick: () => bring(b) }, b)) : ['None found'])));
   const perms = Object.entries(S.perms).flatMap(([host, m]) => Object.entries(m).map(([k, v]) => [host, k, v])), win = info.os === 'windows', safe = (k, name, hint, off) => line(name, hint, flip(s[k], v => { set(k, v); tellSafety(true); ui.paint(true); }, name));
   const parts = [
-    ['you', 'You and Miles', [line('Your name', 'Only used to say hello.', nameBox()), line('His feathers', 'And every other bit of colour.', plumage()), line('Light or dark', null, pick('look', 'Light or dark', LOOKS, () => ui.look())), line('Something in the air', 'Snow in winter, and other things the rest of the year.', flip(s.specks, v => set('specks', v), 'Something in the air')), line('Go through the setup again', null, h('button.btn', { onclick: () => view('setup') }, 'Start it'))]],
+    ['you', 'You and Miles', [line('Your name', 'Only used to say hello.', nameBox()), line('His feathers', 'And every other bit of colour.', plumage()), line('Light or dark', null, pick('look', 'Light or dark', LOOKS, () => ui.look())), line('Behind the start page', 'It goes dark when it does where you are.', pick('world', 'Behind the start page', [['daily', 'A different one each day'], ...Object.entries(WORLDS)])), line('Let things move', 'The country, and Miles. Windows and Linux can have movement switched off for everything.', pick('move', 'Let things move', [['auto', 'Same as the computer'], ['always', 'Always'], ['never', 'Never']])), line('Go through the setup again', null, h('button.btn', { onclick: () => view('setup') }, 'Start it'))]],
     ['search', 'Looking things up', [line('Search with', null, pick('engine', 'Search with', Object.entries(ENGINES).map(([k, [n]]) => [k, n]))), line('Ask an AI with', 'wren opens their page with your question in it. What they do with it is up to them.', pick('ai', 'Ask an AI with', Object.entries(ASKERS).map(([k, [n]]) => [k, n])))]],
     ['tabs', 'Tabs and trips', [line('When wren opens', null, pick('start', 'When wren opens', [['last', 'Carry on where I was'], ['fresh', 'Start fresh, keep pinned tabs']])), line('Let tabs sleep after', 'A sleeping tab uses no memory, and wakes where you left it. Tabs that are playing, private, or half filled in stay awake.', pick('nap', 'Let tabs sleep after', [[5, '5 minutes'], [15, '15 minutes'], [60, 'An hour'], [240, '4 hours'], [0, 'Never']])), line('Your usual browser', 'So links in other apps open here.', h('button.btn', { onclick: () => tell('default') }, 'Make it wren')), line('Bring your saved pages from', null, others)]],
+    ['accounts', 'Accounts', [line('Google and GitHub', 'Sign in once here, and use them to get into other sites.', h('button.btn', { onclick: () => view('accounts') }, 'Open')), line('Offer to use them', 'When a page has a “Sign in with Google” or GitHub button, Miles offers to press it.', flip(s.doors, v => set('doors', v), 'Offer to use them'))]],
     ['passwords', 'Passwords', K.state === 'off' ? [line('Not here', K.why || 'Passwords can’t be kept on this computer.', K.broken && h('button.btn', { onclick: () => view('passwords') }, 'Open'))] : [line('Offer to remember passwords', null, flip(s.keep, v => { set('keep', v); tellSafety(); }, 'Offer to remember passwords')), line('Fill them in without asking', 'Only where there’s one saved, and only on the very site it was saved for. Asking first is safer.', flip(s.fill, v => set('fill', v), 'Fill them in without asking')), lockRow(), line('All of them', K.count ? count(K.count, 'password') : null, h('button.btn', { onclick: () => view('passwords') }, 'Open'))]],
     ['safety', 'Safety', [h('div.set.tall', levels(() => ui.paint(true))), safe('https', 'Always use private connections', 'If a site only has the old, open kind, I’ll ask before going in.'), win && safe('smart', 'Warn about dangerous sites and downloads', 'Microsoft Defender SmartScreen checks addresses against its list of fakes.'), safe('guard', 'Keep ads and trackers out', s.allow.length ? 'Letting everything through on ' + s.allow.join(', ') + '.' : 'If a site doesn’t work with this on, click the padlock there to let it through.'), s.allow.length > 0 && line('Sites let through', s.allow.join(', '), h('button.btn', { onclick: () => { set('allow', []); tell('guard', guard()); ui.paint(true); } }, 'Guard them too')),
       win && line('Sites that follow you', 'The engine’s own blocking, on top of mine.', pick('track', 'Sites that follow you', [['basic', 'Block the worst'], ['balanced', 'Block most'], ['strict', 'Block nearly all']], () => tellSafety(true))),

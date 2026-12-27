@@ -1,5 +1,14 @@
 # What's new
 
+## 2.1.0
+
+- A moving country behind the start page: twelve of them, from DiceBoot. Settings can keep it moving even if your computer has movement switched off
+- Searches start sooner: a page is made ready while you type, and wren leaves pages of search results alone
+- When Google checks whether you're a robot, Miles offers to ask DuckDuckGo instead
+- Accounts: sign in to Google and GitHub once, and Miles offers to use them on other sites
+- Pop a video out, and copy a clean link
+- A tidier start page and a shorter menu
+
 ## 2.0.0
 
 - A new name: wren
