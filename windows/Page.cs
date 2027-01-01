@@ -245,10 +245,23 @@ namespace wren
 
         // ── asking the page something, in wren's own world ──
         async Task<Map> Tool(string method, Map m) { return Json.Read(await V.CallDevToolsProtocolMethodAsync(method, Json.Write(m))); }
+        /// <summary>A place to ask from. The engine can turn this down ("Class not registered") at the very moment one page makes way for the next. Nothing has run yet, so it's safe to ask again.</summary>
+        async Task<double> World()
+        {
+            for (int i = 0; ; i++)
+            {
+                try
+                {
+                    var frame = (await Tool("Page.getFrameTree", new Map())).Sub("frameTree").Sub("frame").Str("id");
+                    return (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "wren" } })).Num("executionContextId");
+                }
+                catch (Exception) { if (i == 3 || closed) throw; }
+                await Task.Delay(120);
+            }
+        }
         public async Task<object> Eval(string code, bool hand = false)
         {
-            var frame = (await Tool("Page.getFrameTree", new Map())).Sub("frameTree").Sub("frame").Str("id");
-            var world = (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "wren" } })).Num("executionContextId");
+            var world = await World();
             var r = await Tool("Runtime.evaluate", new Map { { "expression", code }, { "contextId", world }, { "awaitPromise", true }, { "returnByValue", true }, { "userGesture", hand } });
             if (r.ContainsKey("exceptionDetails")) throw new Exception(r.Sub("exceptionDetails").Sub("exception").Str("description", "the page said no"));
             object v; r.Sub("result").TryGetValue("value", out v); return v;

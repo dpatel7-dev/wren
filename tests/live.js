@@ -3,7 +3,7 @@
 (async () => {
   const [{ T, ...tabs }, { S, history }, { ask, tell, on }, P, J, { ui, view }] = await Promise.all(['tabs', 'store', 'host', 'page', 'jobs', 'ui'].map(f => import(new URL(`/${f}.js`, location.origin))));
   const bad = [], log = []; let n = 0; const wait = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s);
-  const until = async (f, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(40)) { const v = await f(); if (v) return v; } return null; }, ok = (what, x) => { n++; if (!x) bad.push(what); }, now = tabs.now, ready = t => until(() => t.shown && !t.loading), said = re => until(() => !$('#say').hidden && re.test($('#say').innerText), 5000);
+  const until = async (f, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(40)) { let v = null; try { v = await f(); } catch { /* between two pages: look again */ } if (v) return v; } return null; }, ok = (what, x) => { n++; if (!x) bad.push(what); }, now = tabs.now, ready = t => until(() => t.shown && !t.loading), said = re => until(() => !$('#say').hidden && re.test($('#say').innerText), 5000);
   const press = async (menu, re) => { if (menu) $('.bird').click(); await wait(80); const b = [...document.querySelectorAll('#menu button')].find(b => re.test(b.innerText)); if (b) b.click(); return !!b; };
   const A = 'https://example.com/', W = 'https://en.wikipedia.org/wiki/Red_panda', W2 = 'https://en.wikipedia.org/wiki/Bamboo'; S.settings.met = true; S.settings.remember = true; view(null);
 
