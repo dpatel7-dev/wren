@@ -34,7 +34,11 @@ export function probe() {
     || [...document.querySelectorAll('[contenteditable=""],[contenteditable=true]')].some(e => e.innerText.trim().length > 2 && e.contains(getSelection()?.anchorNode));
   return { typed, y: Math.round(scrollY) };
 }
-export function scroll(y) { let n = 0; const go = () => { scrollTo(0, y); if (scrollY < y - 5 && n++ < 12) setTimeout(go, 250); }; go(); }
+/** Back to where you were. A page that's still arranging itself can slip away again, so hold on for three seconds, or until you move. */
+export function scroll(y) {
+  let n = 0, yours = false; const mine = () => { yours = true; }, each = ['wheel', 'keydown', 'pointerdown', 'touchstart']; for (const k of each) addEventListener(k, mine, { capture: true, passive: true });
+  const go = () => { if (!yours && Math.abs(scrollY - y) > 5) scrollTo(0, y); if (!yours && n++ < 12) setTimeout(go, 250); else for (const k of each) removeEventListener(k, mine, true); }; go();
+}
 
 /** Go to this sentence and light it up for a moment. */
 export function show(text, colour) {

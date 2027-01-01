@@ -8,6 +8,7 @@
 - Accounts: sign in to Google and GitHub once, and Miles offers to use them on other sites
 - Pop a video out, and copy a clean link
 - A tidier start page and a shorter menu
+- A tab that wakes keeps your place, even if the page is slow to settle
 
 ## 2.0.0
 

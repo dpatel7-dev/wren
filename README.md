@@ -33,7 +33,7 @@ run `install.ps1` or `install.sh` from its folder instead.
 
 > **Untested on a real Linux computer.** Its own tests pass on Ubuntu 24.04 on a machine without a screen. Nobody has sat down and used it.
 
-The install page, with pictures and every step, is at [wren-browser.netlify.app](https://wren-browser.netlify.app/).
+The install page, with pictures and every step, is at [get-wren-browser.netlify.app](https://get-wren-browser.netlify.app/).
 
 ## The country
 

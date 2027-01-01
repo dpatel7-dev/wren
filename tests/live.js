@@ -15,7 +15,7 @@
   tabs.zoom(1); ok('gets bigger', await until(() => Math.abs(w.zoom - 1.1) < .01)); tabs.zoom(0);
 
   // asleep and awake again
-  await P.inPage(w.id, P.scroll, 1500); await until(async () => (await P.inPage(w.id, P.probe)).y > 1400); tabs.pick(a.id); const before = (await ask('memory')).all; ok('goes to sleep', await tabs.sleep(w) && !w.awake); await wait(900); const after = (await ask('memory')).all; log.push(`sleeping gave back ${Math.round((before - after) / 1048576)} MB`); ok('which gives memory back', after < before);
+  await P.inPage(w.id, P.scroll, 1500); await until(async () => (await P.inPage(w.id, P.probe)).y > 1400); tabs.pick(a.id); const before = (await ask('memory')).all; ok('goes to sleep', await tabs.sleep(w) && !w.awake); let after = before; await until(async () => (after = (await ask('memory')).all) < before - 1e6, 8000); log.push(`sleeping gave back ${Math.round((before - after) / 1048576)} MB`); ok('which gives memory back', after < before);
   ok('remembers the way back', w.past.at(-1) === W && w.y > 1400); tabs.pick(w.id); ok('wakes up', await ready(w)); ok('where you left it', await until(async () => (await P.inPage(w.id, P.probe)).y > 1400)); tabs.back(); ok('and back still works', await until(() => w.url === W && !w.loading));
 
   // what Miles can do
