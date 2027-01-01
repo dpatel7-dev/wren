@@ -12,7 +12,7 @@ helps with the rest. For Windows, and for Linux if you don't mind being the firs
 **Windows 10 or 11.** Right-click Start, choose **Terminal** (or **Windows PowerShell**), paste this and press Enter:
 
 ```
-powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.ps1 | Out-String | iex"
+powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex"
 ```
 
 It builds Nerdium on your PC with the compiler that's already in Windows, and puts it in Start and on your desktop. No administrator password.
@@ -22,7 +22,7 @@ two clicks. It isn't signed by a company, so Smart App Control (on some newer PC
 **Linux**, with GTK 3 and WebKitGTK 4.1 (it tells you the line to type if they're missing):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.sh | sh
 ```
 
 > **Untested on a real Linux computer.** Its own tests pass on Ubuntu 24.04 on a machine without a screen. Nobody has sat down and used it.

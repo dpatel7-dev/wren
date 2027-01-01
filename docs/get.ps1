@@ -1,6 +1,6 @@
 # Gets Nerdium's code from GitHub and builds it on this PC, with a tool Windows already has. No administrator password.
 #
-#   powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.ps1 | Out-String | iex"
+#   powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex"
 #
 # It downloads one zip into a temporary folder, runs the install.ps1 inside it, and clears up after itself.
 & {
@@ -10,9 +10,9 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     New-Item -ItemType Directory $temp | Out-Null
     Write-Host '  > Getting the code'
-    Invoke-WebRequest 'https://github.com/dpatel7-dev/wren/archive/refs/heads/main.zip' -OutFile "$temp\nerdium.zip" -UseBasicParsing
+    Invoke-WebRequest 'https://github.com/dpatel7-dev/nerdium/archive/refs/heads/main.zip' -OutFile "$temp\nerdium.zip" -UseBasicParsing
     Expand-Archive "$temp\nerdium.zip" $temp
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$temp\wren-main\install.ps1"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path (Get-ChildItem $temp -Directory | Select-Object -First 1).FullName 'install.ps1')
     if ($LASTEXITCODE) { Write-Host '  That did not work. The lines above say why.' -ForegroundColor Yellow }
   }
   catch { Write-Host "  That did not work: $($_.Exception.Message)" -ForegroundColor Yellow }

@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'; if (-not $env:CI) { throw 'This is only for a test machine: it installs Nerdium and removes it again.' }
 $line = (Get-Content "$PSScriptRoot\..\README.md" | Where-Object { $_ -like 'powershell -c "curl.exe*' } | Select-Object -First 1); Write-Host "  $line"
 # first the version before the new name, with something worth keeping in it
-$old = Join-Path $env:TEMP 'old-wren'; Invoke-WebRequest 'https://github.com/dpatel7-dev/wren/archive/4fd6919.zip' -OutFile "$old.zip" -UseBasicParsing; Expand-Archive "$old.zip" $old
+$old = Join-Path $env:TEMP 'old-wren'; Invoke-WebRequest 'https://github.com/dpatel7-dev/nerdium/archive/4fd6919.zip' -OutFile "$old.zip" -UseBasicParsing; Expand-Archive "$old.zip" $old
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$((Get-ChildItem $old -Directory | Select-Object -First 1).FullName)\install.ps1" | Out-Null; Start-Sleep -Seconds 6
 $wren = Join-Path $env:LOCALAPPDATA 'Programs\wren\wren.exe'; $had = Test-Path $wren; Get-Process wren -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }; Start-Sleep -Seconds 4; [IO.File]::WriteAllText("$env:LOCALAPPDATA\wren\data\saved.json", '[{"u":"https://example.com/kept","t":"Kept","at":1}]')
 cmd /c $line; $dir = Join-Path $env:LOCALAPPDATA 'Programs\nerdium'; $exe = "$dir\nerdium.exe"; $bad = 0
