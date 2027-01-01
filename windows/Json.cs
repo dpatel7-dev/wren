@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace wren
+namespace nerdium
 {
     /// <summary>A JSON object. Asking for something that isn't there gives null (or your fallback), never an error.</summary>
     public class Map : Dictionary<string, object>

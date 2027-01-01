@@ -7,7 +7,7 @@ import { T, now, open } from './tabs.js';
 import { h, icon, face, $ } from './icons.js';
 import { ui, say, view, hush } from './ui.js';
 import { count, site, strong, lookalike, ago, fits } from './brain.js';
-import * as bird from './bird.js';
+import * as bird from './nert.js';
 
 export const K = { state: 'off', lock: 'windows', count: 0, sites: [], hello: false };
 export async function refresh() { try { Object.assign(K, await ask('vault.state')); } catch { K.state = 'off'; } }
@@ -41,7 +41,7 @@ export async function unlocked() {
 function door() {
   const i = h('input.filter', { type: 'password', placeholder: 'Your main password', 'aria-label': 'Your main password', autocomplete: 'off' }), no = h('p.bad'), b = h('button.btn.main', { onclick: go }, 'Unlock');
   async function go() { if (!i.value) return; b.disabled = true; no.textContent = ''; try { await ask('vault.unlock', { pass: i.value }); i.value = ''; await refresh(); const w = waiting; waiting = null; if (w) w(true); else ui.paint(true); } catch (e) { no.textContent = e.message; i.select(); } b.disabled = false; }
-  i.onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => i.focus(), 30); return h('div.sheet.narrow', h('h1', 'Locked'), h('p.none', 'Your passwords are locked with your main password. Nobody can get it back for you, not even wren.'), i, no, b);
+  i.onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => i.focus(), 30); return h('div.sheet.narrow', h('h1', 'Locked'), h('p.none', 'Your passwords are locked with your main password. Nobody can get it back for you, not even Nerdium.'), i, no, b);
 }
 
 // ── the page with all of them ──
@@ -85,6 +85,6 @@ export async function bring(done = () => {}) {
 export function lockRow() {
   if (K.state !== 'open') return null; const e = h('div'), on_ = K.lock === 'password';
   const show = () => { const a = h('input', { type: 'password', placeholder: 'A main password (10 letters or more)', 'aria-label': 'Main password', autocomplete: 'off' }), b = h('input', { type: 'password', placeholder: 'The same again', 'aria-label': 'The same again', autocomplete: 'off' }), no = h('p.bad');
-    e.replaceChildren(h('div.addlogin', a, b, h('button.btn.main', { onclick: async () => { if (a.value.length < 10) { no.textContent = 'At least ten letters. A few words in a row works well.'; return; } if (a.value !== b.value) { no.textContent = 'Those two aren’t the same.'; return; } try { await ask('vault.password', { pass: a.value }); a.value = b.value = ''; await refresh(); ui.paint(true); say('Done. I’ll ask for it once each time wren opens. If you forget it, the passwords are gone for good.', {}, 12000); } catch (x) { fail(x); } } }, 'Set it'), h('button.btn', { onclick: () => e.replaceChildren() }, 'Cancel')), no); a.focus(); };
+    e.replaceChildren(h('div.addlogin', a, b, h('button.btn.main', { onclick: async () => { if (a.value.length < 10) { no.textContent = 'At least ten letters. A few words in a row works well.'; return; } if (a.value !== b.value) { no.textContent = 'Those two aren’t the same.'; return; } try { await ask('vault.password', { pass: a.value }); a.value = b.value = ''; await refresh(); ui.paint(true); say('Done. I’ll ask for it once each time Nerdium opens. If you forget it, the passwords are gone for good.', {}, 12000); } catch (x) { fail(x); } } }, 'Set it'), h('button.btn', { onclick: () => e.replaceChildren() }, 'Cancel')), no); a.focus(); };
   return h('div', h('div.set', h('div', 'A main password', h('small', on_ ? 'On. They’re locked with a password only you know.' : `They’re encrypted for your ${K.os || 'Windows'} account, so another person’s account can’t open them. Programs you run yourself could. A main password keeps those out too.`)), on_ ? h('button.btn', { onclick: async () => { try { await ask('vault.password', { pass: '' }); await refresh(); ui.paint(true); } catch (x) { fail(x); } } }, 'Turn it off') : h('button.btn', { onclick: show }, 'Set one')), e);
 }

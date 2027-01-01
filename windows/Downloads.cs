@@ -1,4 +1,4 @@
-// Things wren is fetching.
+// Things Nerdium is fetching.
 
 using System;
 using System.Collections.Generic;
@@ -7,7 +7,7 @@ using System.IO;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
-namespace wren
+namespace nerdium
 {
     class Downloads
     {
@@ -20,7 +20,7 @@ namespace wren
 
         public void Start(Page from, CoreWebView2DownloadStartingEventArgs e)
         {
-            e.Handled = true; // wren shows them, not the engine's own bubble
+            e.Handled = true; // Nerdium shows them, not the engine's own bubble
             if (!string.IsNullOrEmpty(Place) && Directory.Exists(Place)) e.ResultFilePath = Free(Path.Combine(Place, Path.GetFileName(e.ResultFilePath)));
             var op = e.DownloadOperation; var id = run + "-" + ++next;
             if (Ask)

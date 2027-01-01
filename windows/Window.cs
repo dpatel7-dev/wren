@@ -11,11 +11,11 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
-namespace wren
+namespace nerdium
 {
     class Window : Form
     {
-        public const string Here = "https://wren.example/";
+        public const string Here = "https://nerdium.example/";
         class Pane : Control { public Pane() { SetStyle(ControlStyles.Selectable, false); SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true); } }
 
         readonly Pane top = new Pane(), under = new Pane();
@@ -34,7 +34,7 @@ namespace wren
 
         public Window(List<string> urls)
         {
-            first = urls; Text = "wren"; AutoScaleMode = AutoScaleMode.None; StartPosition = FormStartPosition.Manual; KeyPreview = false;
+            first = urls; Text = "Nerdium"; AutoScaleMode = AutoScaleMode.None; StartPosition = FormStartPosition.Manual; KeyPreview = false;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Downloads = new Downloads(this);
             Controls.Add(top); Controls.Add(under); top.BringToFront();
@@ -46,9 +46,9 @@ namespace wren
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += Look;
         }
         /// <summary>A test run stays off the screen and the taskbar, and never takes the keyboard.</summary>
-        public static readonly bool Testing = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WREN_TEST_PORT"));
+        public static readonly bool Testing = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NERDIUM_TEST_PORT"));
         /// <summary>For tests: act as if the screen is scaled this much.</summary>
-        static readonly double Pretend = Testing ? Convert.ToDouble(Environment.GetEnvironmentVariable("WREN_TEST_SCALE") ?? "0", System.Globalization.CultureInfo.InvariantCulture) : 0;
+        static readonly double Pretend = Testing ? Convert.ToDouble(Environment.GetEnvironmentVariable("NERDIUM_TEST_SCALE") ?? "0", System.Globalization.CultureInfo.InvariantCulture) : 0;
         protected override bool ShowWithoutActivation { get { return Testing; } }
         protected override CreateParams CreateParams { get { var p = base.CreateParams; if (Testing) p.ExStyle |= 0x08000080; return p; } }
         static bool SystemDark() { try { return 0.Equals(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1)); } catch { return false; } }
@@ -60,23 +60,23 @@ namespace wren
             {
                 var args = "--process-per-site --disable-features=SpareRendererForSitePerProcess";
                 args += Lookups();
-                var port = Environment.GetEnvironmentVariable("WREN_TEST_PORT"); if (Testing) args = args.Replace("SpareRenderer", "CalculateNativeWinOcclusion,SpareRenderer") + " --remote-debugging-port=" + int.Parse(port);
+                var port = Environment.GetEnvironmentVariable("NERDIUM_TEST_PORT"); if (Testing) args = args.Replace("SpareRenderer", "CalculateNativeWinOcclusion,SpareRenderer") + " --remote-debugging-port=" + int.Parse(port);
                 var o = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = args, ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay };
                 Env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Files.Home, "engine"), o);
                 ui = await Env.CreateCoreWebView2ControllerAsync(top.Handle); Scaled(ui);
             }
             catch (WebView2RuntimeNotFoundException)
             {
-                if (MessageBox.Show(this, "wren shows pages with Microsoft Edge WebView2, and this PC doesn't have it yet. It's free, from Microsoft.\n\nOpen the download page?", "wren", MessageBoxButtons.YesNo) == DialogResult.Yes) Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/");
+                if (MessageBox.Show(this, "Nerdium shows pages with Microsoft Edge WebView2, and this PC doesn't have it yet. It's free, from Microsoft.\n\nOpen the download page?", "Nerdium", MessageBoxButtons.YesNo) == DialogResult.Yes) Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/");
                 leaving = true; Close(); return;
             }
-            catch (Exception e) { MessageBox.Show(this, "wren couldn't start.\n\n" + e.Message, "wren"); leaving = true; Close(); return; }
+            catch (Exception e) { MessageBox.Show(this, "Nerdium couldn't start.\n\n" + e.Message, "Nerdium"); leaving = true; Close(); return; }
 
             No = Env.CreateWebResourceResponse(null, 403, "Blocked", "Access-Control-Allow-Origin: *");
             ui.DefaultBackgroundColor = Paper; var v = ui.CoreWebView2; var s = v.Settings;
             s.AreBrowserAcceleratorKeysEnabled = s.AreDefaultContextMenusEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPinchZoomEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = s.IsSwipeNavigationEnabled = s.AreHostObjectsAllowed = false;
             s.AreDevToolsEnabled = Testing;
-            v.SetVirtualHostNameToFolderMapping("wren.example", Path.Combine(Files.App, "ui"), CoreWebView2HostResourceAccessKind.Deny);
+            v.SetVirtualHostNameToFolderMapping("nerdium.example", Path.Combine(Files.App, "ui"), CoreWebView2HostResourceAccessKind.Deny);
             v.NavigationStarting += (x, e) => { if (!e.Uri.StartsWith(Here, StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
             v.NewWindowRequested += (x, e) => e.Handled = true;
             v.PermissionRequested += (x, e) => e.State = CoreWebView2PermissionState.Deny;
@@ -95,7 +95,7 @@ namespace wren
         static string Lookups()
         {
             string at = null; try { var d = Json.Read(Files.Read("settings.json") ?? "{}").Str("dns"); at = d == "cloudflare" ? "https://cloudflare-dns.com/dns-query" : d == "quad9" ? "https://dns.quad9.net/dns-query" : null; } catch { }
-            return at == null ? "" : " --enable-features=\"DnsOverHttps<Wren\" --force-fieldtrials=Wren/On --force-fieldtrial-params=Wren.On:Fallback/false/Templates/" + Uri.EscapeDataString(at).Replace(".", "%2E");
+            return at == null ? "" : " --enable-features=\"DnsOverHttps<Nerdium\" --force-fieldtrials=Nerdium/On --force-fieldtrial-params=Nerdium.On:Fallback/false/Templates/" + Uri.EscapeDataString(at).Replace(".", "%2E");
         }
         void DropAll() { foreach (var p in pages.Values) if (p.IsCompleted && !p.IsFaulted) p.Result.Close(); pages.Clear(); active = null; wanted = null; }
 
@@ -179,19 +179,19 @@ namespace wren
                 case "win.full": if (active != null || m.Yes("off")) Full(active, !m.Yes("off")); return true;
                 case "win.drag": Drag(2); return true;
                 case "win.size": Drag(12); return true; // the top edge: Windows does the other three itself
-                case "win.title": Text = m.Str("title", "wren"); return true;
+                case "win.title": Text = m.Str("title", "Nerdium"); return true;
 
                 case "dl.set": Downloads.Ask = m.Yes("ask"); Downloads.Folder = m.Str("folder"); return true;
                 case "dl": Downloads.Do(m.Str("what"), m.Str("dl"), m.Str("path")); return true;
-                case "dl.pick": using (var d = new FolderBrowserDialog { Description = "Where should wren put downloads?" }) return d.ShowDialog(this) == DialogResult.OK ? d.SelectedPath : null;
+                case "dl.pick": using (var d = new FolderBrowserDialog { Description = "Where should Nerdium put downloads?" }) return d.ShowDialog(this) == DialogResult.OK ? d.SelectedPath : null;
                 case "memory": return await Memory();
                 case "clear": await Clear(m.List("what")); return true;
                 case "others": return Files.OtherBrowsers();
                 case "others.take": return Files.TheirBookmarks(m.Str("who"));
-                case "default": Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=wren") { UseShellExecute = true }); return true;
+                case "default": Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=nerdium") { UseShellExecute = true }); return true;
                 case "copy": { var t = m.Str("text", ""); if (t != "") Clipboard.SetText(t); return true; }
             }
-            throw new Exception("wren doesn't know how to " + what);
+            throw new Exception("Nerdium doesn't know how to " + what);
         }
         /// <summary>Signed in to Google? To GitHub? Yes or no, going by whether their "you're in" cookie is there. What's in it stays here.</summary>
         async Task<object> Accounts()

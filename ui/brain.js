@@ -1,4 +1,4 @@
-// Everything wren works out by itself: no screen, no files, no internet, so it can all be tested (tests/brain.js).
+// Everything Nerdium works out by itself: no screen, no files, no internet, so it can all be tested (tests/brain.js).
 
 // ── what did you type? ──
 export const ENGINES = {
@@ -6,7 +6,7 @@ export const ENGINES = {
   brave: ['Brave Search', 'https://search.brave.com/search?q='], ecosia: ['Ecosia', 'https://www.ecosia.org/search?q='], startpage: ['Startpage', 'https://www.startpage.com/sp/search?query='], wikipedia: ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search='],
 };
 export const search = (text, engine) => (ENGINES[engine] || ENGINES.google)[1] + encodeURIComponent(text.trim());
-/** Places that answer in sentences. wren only opens them with your question filled in; the answering is theirs. */
+/** Places that answer in sentences. Nerdium only opens them with your question filled in; the answering is theirs. */
 export const ASKERS = {
   google: ['Google AI Mode', 'https://www.google.com/search?udm=50&q='], perplexity: ['Perplexity', 'https://www.perplexity.ai/search?q='], chatgpt: ['ChatGPT', 'https://chatgpt.com/?q='],
   claude: ['Claude', 'https://claude.ai/new?q='], duck: ['Duck.ai', 'https://duckduckgo.com/?ia=chat&q='],
@@ -89,7 +89,7 @@ export function sentences(blocks) {
   return out;
 }
 /** The sentences that carry a page: the ones sharing the most with everything else in it, without saying the same thing twice.
-    wren picks the page's own words. It never writes new ones, so it can't make anything up. */
+    Nerdium picks the page's own words. It never writes new ones, so it can't make anything up. */
 export function gist(blocks, title = '', n = 5) {
   const all = sentences(blocks), pool = all.filter(s => s.x.length >= 55 && s.x.length <= 460 && !NOISE.test(s.x)); if (pool.length <= n) return pool;
   const seen = new Map(), t = new Set(keys(title)); for (const s of all) for (const w of new Set(s.w = keys(s.x))) seen.set(w, (seen.get(w) || 0) + 1);
@@ -146,14 +146,14 @@ export function grouped(tabs) {
 }
 
 // ── trips: the pages you opened from one another, hung between two poles ──
-/** The wire, cut into its stretches: pinned tabs, then each trip. */
+/** The tabs in their stretches: pinned ones, then each group. */
 export function stretches(tabs) {
   const out = []; for (const t of tabs) { const k = t.pinned ? 'pins' : t.trip, last = out.at(-1); if (last && last.trip === k) last.tabs.push(t); else out.push({ trip: k, tabs: [t] }); } return out;
 }
 /** What to call a trip: what you looked up to start it, or else the first page's name without its tail. */
 export function tripName(tabs) {
   const t = tabs[0]; if (!t) return ''; for (const x of tabs) for (const u of [...(x.past || []), x.url]) { const q = asked(u?.u || u); if (q) return cap(q).slice(0, 48); }
-  return (t.title || '').split(/ +(?:-|\||:|–|—|·) +/)[0].trim().slice(0, 48) || site(t.url || '') || 'New trip';
+  return (t.title || '').split(/ +(?:-|\||:|–|—|·) +/)[0].trim().slice(0, 48) || site(t.url || '') || 'New group';
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /** Where a tab ends up belonging after it's been dragged: between two of a trip it joins that trip; away from its own, it starts one. */
@@ -193,7 +193,7 @@ export function remark({ d = new Date(), name = '', trips = [], away = [], last 
   const h = d.getHours(), day = `${d.getMonth() + 1}/${d.getDate()}`, n = name.trim(), to = n ? ', ' + n : '';
   const hello = { '1/1': `Happy new year${to}.`, '12/24': `Christmas Eve${to}.`, '12/25': `Merry Christmas${to}.`, '12/31': `Last day of the year${to}.` }[day] || (h < 5 ? `Still up${to}?` : h < 12 ? `Morning${to}.` : h < 18 ? `Afternoon${to}.` : h < 22 ? `Evening${to}.` : `Getting late${to}.`);
   const soon = away.filter(b => b.back - d < 432e5).length, t = trips[0];
-  const fact = soon ? `${soon === 1 ? 'One page flies' : soon + ' pages fly'} back to you in the next few hours.` : t ? `“${t.name}” is still on the wire, ${count(t.n, 'tab')}.` : last ? `Last time you stopped at “${last.slice(0, 60)}”.` : 'Where to?';
+  const fact = soon ? `${soon === 1 ? 'One page comes' : soon + ' pages come'} back to you in the next few hours.` : t ? `“${t.name}” is still open, ${count(t.n, 'tab')}.` : last ? `Last time you stopped at “${last.slice(0, 60)}”.` : 'Where to?';
   return [hello, fact];
 }
 

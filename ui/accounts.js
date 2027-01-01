@@ -1,5 +1,5 @@
 // Google and GitHub, the two keys that open a lot of other doors. You sign in on their own pages, once, and the engine keeps
-// you signed in like any browser does. wren never sees the password, holds no key of theirs, and only asks whether you're in.
+// you signed in like any browser does. Nerdium never sees the password, holds no key of theirs, and only asks whether you're in.
 import { ask } from './host.js';
 import { S, save } from './store.js';
 import { T, now, open } from './tabs.js';
@@ -7,7 +7,7 @@ import { site } from './brain.js';
 import { inPage, byHand, doors } from './page.js';
 import { h, icon } from './icons.js';
 import { ui, say } from './ui.js';
-import * as bird from './bird.js';
+import * as bird from './nert.js';
 
 const WHO = { google: ['Google', 'https://accounts.google.com/ServiceLogin', 'https://myaccount.google.com/', 'https://accounts.google.com/Logout'], github: ['GitHub', 'https://github.com/login', 'https://github.com/settings/profile', 'https://github.com/logout'] };
 export const A = { google: false, github: false };
@@ -19,8 +19,8 @@ export function accounts() {
   const list = h('div'), draw = () => list.replaceChildren(...Object.entries(WHO).map(([k, [name, enter, mine, leave]]) => h('div.door', h('span.face.letter', name[0]), h('div', h('b', name), h('small', A[k] ? 'You’re signed in.' : 'Not signed in.')),
     A[k] ? [h('button.btn', { onclick: () => go(mine) }, 'Your account'), h('button.btn', { onclick: () => go(leave) }, 'Sign out')] : h('button.btn.main', { onclick: () => go(enter) }, 'Sign in'))));
   draw(); know().then(draw);
-  return h('div.sheet', h('h1', 'Accounts'), h('p.none', { style: 'margin-top:0' }, 'Sign in here once. After that, when another site has a “Sign in with Google” or “with GitHub” button, Miles offers to press it for you.'), list,
-    h('h2', 'What wren knows'), h('p.none', { style: 'margin-top:4px' }, 'Only whether you’re signed in. You type your password on Google’s or GitHub’s own page, and wren isn’t given a key to your account.'));
+  return h('div.sheet', h('h1', 'Accounts'), h('p.none', { style: 'margin-top:0' }, 'Sign in here once. After that, when another site has a “Sign in with Google” or “with GitHub” button, Nert offers to press it for you.'), list,
+    h('h2', 'What Nerdium knows'), h('p.none', { style: 'margin-top:4px' }, 'Only whether you’re signed in. You type your password on Google’s or GitHub’s own page, and Nerdium isn’t given a key to your account.'));
 }
 
 /** On a page for signing in, with a door you have the key to: offer to open it. Nothing is pressed until you say so. */

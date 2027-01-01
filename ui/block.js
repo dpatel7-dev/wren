@@ -1,4 +1,4 @@
-// Who Miles doesn't let in: companies whose whole job on somebody else's page is showing ads or following you around.
+// Who Nert doesn't let in: companies whose whole job on somebody else's page is showing ads or following you around.
 // A name covers everything under it. Things pages need to work (logins, payments, videos, fonts) aren't here.
 export const HOSTS = `
 doubleclick.net googlesyndication.com googleadservices.com google-analytics.com googletagservices.com adservice.google.com pagead2.googlesyndication.com

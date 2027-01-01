@@ -1,8 +1,6 @@
-// Miles, the swallow. One colour in a few shades, twenty dots long, and drawn a pose at a time, so a wingbeat is really
-// four drawings of a wing. He lives above everything else in the window and flies between the places he sits: the tab
-// you're on, the wire on the start page, the poles in the setup. While a page is on its way he flies along the wire.
-//
-// Standing still costs nothing: he only runs a clock while he's in the air or in the middle of doing something.
+// Nert. A small bird in one colour, with the glasses to match. Twenty dots long, and drawn a pose at a time. He sits by the
+// address, or on the box on the start page, and flies between the two. Standing still costs nothing: he only runs a clock
+// while he's in the air or in the middle of doing something.
 import { still } from './sky.js';
 
 const F = {
@@ -190,15 +188,21 @@ glide:`
 ....................`,
 };
 
+/** His glasses: a dark ring round each eye, and an arm going back. Put on here, so every pose gets the same pair. */
+function glasses(rows) {
+  const y = rows.findIndex(r => r.includes('o')), x = rows[y].indexOf('o'), shut = rows[y][x + 1] === 'o', g = rows.map(r => [...r]), left = rows[y].indexOf('>') >= 0 && rows[y].indexOf('>') < x || (rows[y + 1]?.indexOf('>') ?? -1) >= 0 && rows[y + 1].indexOf('>') < x, cx = shut && left ? x : x + (shut ? 1 : 0);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (g[y + dy]?.[cx + dx] !== undefined && g[y + dy][cx + dx] !== '>') g[y + dy][cx + dx] = dx || dy ? 'o' : shut ? '#' : 'w';
+  for (const dx of left ? [2, 3] : [-2, -3]) if (/[#=]/.test(g[y][cx + dx] || '')) g[y][cx + dx] = 'o'; return g.map(r => r.join(''));
+}
 /** Each pose, as one path for each shade. */
-const SHADES = { feather: '#', wing: '=', belly: '-', dark: 'o>|' }, P = {};
+const SHADES = { feather: '#', wing: '=', belly: '-', dark: 'o>|', lens: 'w' }, P = {};
 for (const k in F) {
-  const rows = F[k].slice(1).split('\n'); P[k] = {};
+  const rows = glasses(F[k].slice(1).split('\n')); P[k] = {};
   for (const s in SHADES) { let d = ''; rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (SHADES[s].includes(r[x])) { let w = 1; while (x + w < r.length && SHADES[s].includes(r[x + w])) w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w; } }); P[k][s] = d; }
 }
 const FOOT = 11.5; // where he stands, counted from his tail
 
-export const el = document.createElement('div'); el.id = 'miles'; el.className = 'bird'; el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'Miles (Alt + M)'; el.setAttribute('aria-label', 'Miles the swallow: things he can do');
+export const el = document.createElement('div'); el.id = 'nert'; el.className = 'bird'; el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'Nert (Alt + N)'; el.setAttribute('aria-label', 'Nert: things he can do');
 el.innerHTML = `<div class="flip"><svg viewBox="0 0 20 12" width="20" height="12" shape-rendering="crispEdges" aria-hidden="true">${Object.keys(SHADES).map(s => `<path class="${s}"/>`).join('')}<g class="parcel"><path class="string" d="M0 0h1v1h-1z"/><path class="box" d="M-1 1h4v3h-4z"/><path class="tape" d="M0 1h1v3h-1z"/></g><path class="note" d="M21 0h1v3h-2v-1h1zM22 0h1v1h-1z"/><path class="zz" d="M18 2h3v1h-3zM19 3h1v1h-1zM18 4h3v1h-3z"/></svg></div>`;
 const flip = el.firstChild, parts = Object.fromEntries(Object.keys(SHADES).map(s => [s, el.querySelector('.' + s)])), parcel = el.querySelector('.parcel');
 
@@ -217,22 +221,18 @@ const BEAT = ['fly1', 'fly1', 'glide', 'fly2', 'fly3', 'fly3', 'fly2', 'glide', 
 const beat = t => BEAT[Math.floor(t / 42) % BEAT.length];
 function loop(t) {
   raf = 0; if (!air) return; air.at ??= t; const gone = t - air.at, dt = Math.min(50, t - (air.last ?? t)); air.last = t;
-  if (air.to) {
+  {
     const p = Math.min(1, gone / air.ms), e = p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2, { from, to } = air;
     me.x = from.x + (to.x - from.x) * e; me.y = from.y + (to.y - from.y) * e - Math.sin(Math.PI * p) * air.arc; me.k = from.k + (to.k - from.k) * e; wear(p > .8 ? 'glide' : beat(gone)); put();
     if (p === 1) { const after = air.then; Object.assign(me, to); air = null; land(); after?.(); return; }
-  } else { // beside the end of the lit wire
-    const goal = air.start + (air.end - air.start) * air.part; me.x += (goal - me.x) * Math.min(1, dt * (air.part === 1 ? .014 : .005)); me.y += (air.y - 1 + Math.sin(t / 150) * 1.4 - me.y) * .2; me.k += (2 - me.k) * .2; right = air.end > air.start; wear(beat(gone)); put(); lit(air.start, me.x);
-    if (air.part === 1 && Math.abs(goal - me.x) < 14) { const f = air.done; air = null; lit(); f?.(); return; }
   }
   raf = requestAnimationFrame(loop);
 }
 const go = () => { clearTimeout(step); hop = 0; if (!raf) raf = requestAnimationFrame(loop); };
-let lit = () => {}; /** Tell him how to light the wire behind him. */ export const lights = f => { lit = f; };
 
 /** Where he belongs now: { x, y, k }. He flies there if it's far, and steps over if it's near. */
 export function settle(to, at_once) {
-  if (!to) return; const was = home; home = to; if (air && !air.to) return; const far = Math.hypot(to.x - me.x, to.y - me.y);
+  if (!to) return; const was = home; home = to; const far = Math.hypot(to.x - me.x, to.y - me.y);
   if (was && !air && far < 1 && to.k === me.k) return;
   if (at_once || still() || !was || document.hidden) { air = null; Object.assign(me, to); hop = 0; put(); if (!pose) wear('stand'); return; }
   if (air?.to && Math.hypot(air.to.x - to.x, air.to.y - to.y) < 2) return;
@@ -245,18 +245,7 @@ function fly(to, then) {
 }
 function land() { if (pose && pose !== 'carry') return cycle(); play([['crouch', 90], ['up', 90], ['stand', 0]], true); }
 
-/** A page is on its way: 0 to 1. He leaves the tab and flies along the wire, and the wire lights up behind him. */
-export function along(part, line) {
-  if (still()) { lit(line.from, line.from + (line.to - line.from) * part); return; }
-  if (air && !air.to) { air.part = Math.max(air.part, part); return; } air = { part, start: line.from, end: line.to, y: line.y }; if (Math.abs(me.x - line.from) > 200 || me.k !== 2) me.k = Math.max(2, me.k); go();
-}
-/** It's here (or it isn't coming). Back to the tab. */
-export function there(ok = true) {
-  if (!air || air.to) { lit(); return; } const back = () => { if (home) Math.hypot(home.x - me.x, home.y - me.y) < 30 && home.k === me.k ? (Object.assign(me, home), land(), put()) : fly(home); };
-  if (ok) { air.part = 1; air.done = back; } else { air = null; lit(); back(); }
-}
-
-// ── on the wire ──
+// ── sitting ──
 const DO = {
   look: [['back', 800], ['stand', 600], ['up', 500], ['stand', 500]], peck: [['crouch', 90], ['peck', 130], ['crouch', 90], ['peck', 150], ['crouch', 90], ['stand', 260]], happy: [['crouch', 80], ['up', 110, 3], ['crouch', 80], ['sing', 280], ['stand', 160]],
   sing: [['sing', 260], ['stand', 120], ['sing', 180], ['stand', 90], ['sing', 420], ['stand', 300]], roost: [['puff', 1200], ['puff2', 1400]], preen: [['preen', 240], ['back', 130], ['preen', 200], ['back', 110], ['preen', 320], ['stand', 300]], carry: [['stand', 0]],

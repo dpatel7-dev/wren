@@ -1,6 +1,6 @@
-// One tab that's awake. A tab that's asleep doesn't have one of these: it's only a tag on the wire, and costs nothing.
+// One tab that's awake. A tab that's asleep doesn't have one of these: it's only a name in the strip, and costs nothing.
 //
-// Pages can't talk to wren. There is no channel from a page to this program at all: wren asks, in a world of its
+// Pages can't talk to Nerdium. There is no channel from a page to this program at all: Nerdium asks, in a world of its
 // own that the page's scripts can't see, and treats whatever comes back as plain words.
 
 using System;
@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
-namespace wren
+namespace nerdium
 {
     class Page
     {
@@ -34,7 +34,7 @@ namespace wren
             c.IsVisible = false; c.DefaultBackgroundColor = win.Paper; Window.Scaled(c);
             var s = V.Settings;
             s.IsWebMessageEnabled = false; s.AreHostObjectsAllowed = false; s.IsStatusBarEnabled = false;
-            s.IsPasswordAutosaveEnabled = false; s.IsGeneralAutofillEnabled = !priv; // passwords are wren's own business: Vault.cs
+            s.IsPasswordAutosaveEnabled = false; s.IsGeneralAutofillEnabled = !priv; // passwords are Nerdium's own business: Vault.cs
             s.IsSwipeNavigationEnabled = true; s.IsPinchZoomEnabled = true;
 
             V.NavigationStarting += (o, e) =>
@@ -104,7 +104,7 @@ namespace wren
             foreach (var a in new[] { "https://", "https://www.", "http://" }) try { await Tool("Storage.clearDataForOrigin", new Map { { "origin", a + host }, { "storageTypes", "all" } }); } catch { }
         }
 
-        // ── signing in ── (ui/login.js is the half that runs in the page, in wren's own world)
+        // ── signing in ── (ui/login.js is the half that runs in the page, in Nerdium's own world)
         static string half; Task<object> InPage(string call) { half = half ?? File.ReadAllText(Path.Combine(Files.App, "ui", "login.js")); return Eval("(() => {" + half + "\nreturn " + call + "; })()"); }
         /// <summary>The site, if this is a place a password may be used at all: over a private connection, or on this very PC.</summary>
         string Trusted() { Uri u; if (!Uri.TryCreate(V.Source, UriKind.Absolute, out u) || !(u.Scheme == "https" || u.Scheme == "http" && u.IsLoopback)) return null; return Vault.SiteOf(V.Source); }
@@ -173,7 +173,7 @@ namespace wren
             }
             catch { /* the tab closed, or the picture is broken: it keeps its letter */ }
         }
-        /// <summary>Some sites' icons are huge. The wire shows them at 16, so 32 is plenty for any screen.</summary>
+        /// <summary>Some sites' icons are huge. The tabs show them at 16, so 32 is plenty for any screen.</summary>
         static byte[] Small(MemoryStream m)
         {
             if (m.Length < 4096) return m.ToArray();
@@ -216,7 +216,7 @@ namespace wren
                 try { var p = await win.Popup(this, behind, e.Uri); e.NewWindow = p.V; } catch { }
         }
 
-        // ── the right-click menu: the engine's own, without the clutter, and with Miles' few things ──
+        // ── the right-click menu: the engine's own, without the clutter, and with Nert' few things ──
         static readonly HashSet<string> Clutter = new HashSet<string> { "openLinkInNewWindow", "share", "webCapture", "webSelect", "createQrCode", "sendTabToSelf", "readAloud", "openLinkInNewPrivateWindow" };
         void Menu(object o, CoreWebView2ContextMenuRequestedEventArgs e)
         {
@@ -229,7 +229,7 @@ namespace wren
             };
             if (t.HasLinkUri) { var u = t.LinkUri; add("Open in a new tab", () => Say("menu.open", new Map { { "url", u } })); if (!Private) add("Open in a private tab", () => Say("menu.open", new Map { { "url", u }, { "private", true } })); }
             if (t.HasSelection && !t.IsEditable) { var s = t.SelectionText; var cut = s.Trim().Replace("\n", " "); if (cut.Length > 28) cut = cut.Substring(0, 27) + "…"; if (cut.Length > 0) add("Look up “" + cut.Replace("&", "&&") + "”", () => Say("menu.search", new Map { { "text", s } })); }
-            if (!t.HasLinkUri && !t.HasSelection && !t.IsEditable) { add("Bird’s-eye view", () => Say("menu.job", new Map { { "job", "gist" } })); add("Peck something off this page", () => Say("menu.job", new Map { { "job", "zap" } })); }
+            if (!t.HasLinkUri && !t.HasSelection && !t.IsEditable) { add("The gist", () => Say("menu.job", new Map { { "job", "gist" } })); add("Remove something from this page", () => Say("menu.job", new Map { { "job", "zap" } })); }
             if (at > 0 && items.Count > at) items.Insert(at, win.Env.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
         }
 
@@ -243,7 +243,7 @@ namespace wren
         }
         void Found() { Say("tab.found", new Map { { "n", V.Find.MatchCount }, { "at", findAt = V.Find.ActiveMatchIndex } }); }
 
-        // ── asking the page something, in wren's own world ──
+        // ── asking the page something, in Nerdium's own world ──
         async Task<Map> Tool(string method, Map m) { return Json.Read(await V.CallDevToolsProtocolMethodAsync(method, Json.Write(m))); }
         /// <summary>Just as one page makes way for the next, the engine can turn a question down ("Class not registered"). If it did so at once,
         /// the question never ran, so ask again. Not when it was meant as your click (hand): that must never happen twice.</summary>
@@ -256,7 +256,7 @@ namespace wren
                 try
                 {
                     var frame = (await Tool("Page.getFrameTree", new Map())).Sub("frameTree").Sub("frame").Str("id");
-                    var world = (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "wren" } })).Num("executionContextId"); asked = DateTime.UtcNow;
+                    var world = (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "nerdium" } })).Num("executionContextId"); asked = DateTime.UtcNow;
                     r = await Tool("Runtime.evaluate", new Map { { "expression", code }, { "contextId", world }, { "awaitPromise", true }, { "returnByValue", true }, { "userGesture", hand } }); break;
                 }
                 catch (Exception) { if (hand || closed || i == 4 || (DateTime.UtcNow - asked).TotalMilliseconds > 400) throw; }

@@ -2,8 +2,9 @@
 // program, no memory. It wakes where you left it.
 import { tell, ask, on } from './host.js';
 import { S, save, visited, remember } from './store.js';
-import { inPage, probe, scroll, hide, read, fold } from './page.js';
+import { inPage, probe, scroll, hide, read, fold, darken } from './page.js';
 import { site, plain, tripName, belongs, stretches, asked } from './brain.js';
+import { hue } from './elements.js';
 
 export const T = { list: [], now: null, closed: [], trips: {} }; // trips: what's known about each one: { name, folded }
 export const now = () => T.list.find(t => t.id === T.now) || null;
@@ -49,7 +50,7 @@ export function move(id, to) { const i = T.list.findIndex(t => t.id === id), [t]
 export function pin(t) { t.pinned = !t.pinned; t.trip = setOut(); T.list.splice(T.list.indexOf(t), 1); T.list.splice(T.list.filter(x => x.pinned).length, 0, t); tellAll('list'); keep(); }
 export function arrange(list) { T.list = list; if (!by(T.now)) T.list.length ? pick(T.list[0].id) : open(); tellAll('list'); keep(); }
 export function put(tabs) { T.list = tabs; tellAll('list'); keep(); }
-/** Dropped somewhere else on the wire: it may have changed trips. */
+/** Dropped somewhere else: it may have changed groups. */
 export function dropped(t) { const i = T.list.indexOf(t); if (i < 0 || t.pinned) return; t.trip = belongs(T.list, i) || setOut(); tellAll('list'); keep(); }
 
 // ── trips ──
@@ -59,16 +60,23 @@ export const isTrip = trip => trip !== 'pins' && (mates(trip).length > 1 || !!T.
 const about = trip => T.trips[trip] ??= {};
 export function rename(trip, name) { about(trip).name = name.trim().slice(0, 48) || undefined; tellAll('list'); keep(); }
 export function foldUp(trip, yes = !T.trips[trip]?.folded) { about(trip).folded = yes; tellAll('list'); keep(); }
-/** The trips on the wire, the one you're on first. */
+/** Its colour, 0 to 7: the one you gave it, or one that goes with its name. */
+export const colourOf = trip => T.trips[trip]?.colour ?? hue(nameOf(trip));
+export function paintTrip(trip, c) { about(trip).colour = c; tellAll('list'); keep(); }
+/** Put a tab at the end of a group. */
+export function joinTo(t, trip) { const l = mates(trip), i = T.list.indexOf(t); if (!l.length || i < 0) return; T.list.splice(i, 1); t.trip = trip; t.pinned = false; T.list.splice(T.list.indexOf(l.at(-1)) + 1, 0, t); tellAll('list'); keep(); }
+/** Out of its group, and right behind it. */
+export function alone(t) { const l = mates(t.trip), last = l.at(-1); if (l.length < 2) return; T.list.splice(T.list.indexOf(t), 1); if (last !== t) T.list.splice(T.list.indexOf(last) + 1, 0, t); else T.list.splice(T.list.indexOf(l.at(-2)) + 1, 0, t); t.trip = setOut(); tellAll('list'); keep(); }
+/** The groups you have open, the one you're on first. */
 export const onWire = () => stretches(T.list).filter(s => isTrip(s.trip) && !s.tabs[0].private).map(s => ({ trip: s.trip, name: nameOf(s.trip), n: s.tabs.length, tabs: s.tabs, at: Math.max(...s.tabs.map(t => t.at)) })).sort((a, b) => b.at - a.at);
-/** Take a trip off the wire and keep it for another day. */
+/** Close a group and keep it for another day. */
 export function setDown(trip) {
-  const l = mates(trip).filter(t => t.url && !t.private); if (!l.length) return null; const p = { name: nameOf(trip), at: Date.now(), list: l.map(({ url, title, icon, past, y }) => ({ url, title, icon, past, y })) };
+  const l = mates(trip).filter(t => t.url && !t.private); if (!l.length) return null; const p = { name: nameOf(trip), colour: colourOf(trip), at: Date.now(), list: l.map(({ url, title, icon, past, y }) => ({ url, title, icon, past, y })) };
   S.trips.unshift(p); save('trips'); for (const t of mates(trip)) close(t.id, true); T.closed.length = Math.max(0, T.closed.length - l.length); delete T.trips[trip]; tellAll('list'); keep(); return p;
 }
 /** Hang it back up. Nothing loads until you look at it. */
 export function pickUp(p) {
-  S.trips = S.trips.filter(x => x !== p); save('trips'); const trip = setOut(); about(trip).name = p.name; const l = p.list.map(t => make({ ...t, trip })); T.list.push(...l); pick(l[0].id); return l;
+  S.trips = S.trips.filter(x => x !== p); save('trips'); const trip = setOut(); Object.assign(about(trip), { name: p.name, colour: p.colour }); const l = p.list.map(t => make({ ...t, trip })); T.list.push(...l); pick(l[0].id); return l;
 }
 
 export function back(t = now()) { if (!t) return; if (t.awake && t.back) tell('tab.back', { id: t.id }); else if (t.past.length) { const u = t.past.pop(); t.future.unshift(t.url); go(u.u || u, t); t.kept = true; } }
@@ -136,7 +144,7 @@ on('tab.icon', m => { const t = by(m.id); if (!t) return; t.icon = m.icon; tellA
 on('tab.sound', m => { const t = by(m.id); if (!t) return; t.sound = m.playing; t.muted = m.muted; tellAll('list'); });
 on('tab.zoom', m => { const t = by(m.id); if (!t || Math.abs(t.zoom - m.zoom) < .01) return; t.zoom = m.zoom; tellAll('zoom', t); keep(); });
 on('tab.blocked', m => { const t = by(m.id); if (!t) return; S.count.blocked += Math.max(0, m.n - t.blocked); t.blocked = m.n; save('count', 5000); tellAll('blocked', t); });
-on('tab.dom', m => { const t = by(m.id); if (!t) return; const z = zapsFor(t); if (z.length) inPage(t.id, hide, z).catch(() => {}); if (S.settings.guard && !S.settings.allow.includes(site(t.url)) && /^http/.test(t.url) && !asked(t.url)) inPage(t.id, fold).catch(() => {}); tellAll('dom', t); });
+on('tab.dom', m => { const t = by(m.id); if (!t) return; const z = zapsFor(t); if (z.length) inPage(t.id, hide, z).catch(() => {}); if (S.settings.darks.includes(site(t.url))) inPage(t.id, darken, true).catch(() => {}); if (S.settings.guard && !S.settings.allow.includes(site(t.url)) && /^http/.test(t.url) && !asked(t.url)) inPage(t.id, fold).catch(() => {}); tellAll('dom', t); });
 on('tab.done', m => {
   const t = by(m.id); if (!t) return; if (t.retry && !m.ok) return; t.loading = false;
   if (t.broken && /^Cert/.test(m.why)) { risky.add(new URL(t.goal || t.url).host); t.shown = true; tellAll('shown', t); } // the engine's own warning says it best, and has the way past it
@@ -151,7 +159,7 @@ on('tab.nohttps', m => { const t = by(m.id); if (!t) return; t.loading = false; 
 on('tab.bye', m => close(m.id));
 on('tab.crash', m => { const t = by(m.id); if (!t) return; t.loading = false; if (t.id !== T.now) { t.awake = false; tell('tab.close', { id: t.id }); tellAll('list'); } else { t.error = { why: 'Crashed', url: t.url }; tellAll('done', t); } });
 
-/** You've been here. If you said yes to it, and you stay a few seconds, Miles remembers what it says too. */
+/** You've been here. If you said yes to it, and you stay a few seconds, Nert remembers what it says too. */
 function seen(t) {
   if (t.private || !/^https?:/.test(t.url)) return; const url = t.url; setTimeout(() => { if (t.url === url) visited(url, t.title); }, 700); clearTimeout(t.reading);
   if (S.settings.remember) t.reading = setTimeout(async () => { if (t.url !== url || !t.awake || T.now !== t.id) return; try { const p = await inPage(t.id, read), x = p.blocks.filter(b => b.k !== 'img').map(b => b.x).join(' '); if (!p.secret && x.length > 400 && !/(^|\.)(mail|outlook|webmail|bank|accounts?|login|health|patient|payroll)\./i.test(new URL(url).hostname)) remember(url, p.title || t.title, x); } catch { /* it's gone already */ } }, 7000);

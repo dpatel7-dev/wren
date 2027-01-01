@@ -2,18 +2,17 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>wren</title>
-<link rel="stylesheet" href="wren.css">
+<title>Nerdium</title>
+<link rel="stylesheet" href="nerdium.css">
 <body>
 <header id="strip" class="drag">
-  <div id="wire" role="tablist" aria-label="Open tabs"></div>
-  <svg id="lead" width="137" height="40" aria-hidden="true"><path class="cable"/></svg>
-  <i id="lit" aria-hidden="true"></i>
-  <span id="wincontrols"></span>
+  <button id="totable" title="The Table: all your tabs (Ctrl Shift A)" aria-label="The Table: all your tabs"></button>
+  <div id="tabs" role="tablist" aria-label="Open tabs"></div>
 </header>
-<header id="bar"><span id="steer"></span><button id="addr"></button><span id="pagetools"></span></header>
+<span id="wincontrols"></span>
+<header id="bar" class="drag"><span id="steer"></span><button id="addr"></button><span id="seat" aria-hidden="true"></span><span id="pagetools"></span><i id="lit" aria-hidden="true"></i></header>
 <main id="view" tabindex="-1"></main>
-<aside id="panel" hidden aria-label="What Miles found"></aside>
+<aside id="panel" hidden aria-label="What Nert found"></aside>
 <div id="drop" class="pop" data-pop hidden></div>
 <div id="card" class="pop" data-pop hidden role="dialog" aria-label="About this site"></div>
 <div id="menu" class="pop" data-pop hidden role="menu"></div>

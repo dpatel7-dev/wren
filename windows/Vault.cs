@@ -14,14 +14,14 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace wren
+namespace nerdium
 {
     class Login { public string Id, Site, User, Pass; public double At; public bool Leaked; }
 
     class Vault
     {
         const int Rounds = 600000;
-        static readonly byte[] Salt = Encoding.UTF8.GetBytes("wren.vault"); static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
+        static readonly byte[] Salt = Encoding.UTF8.GetBytes("wren.vault") /* its first name: changing this would lock people out */; static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
         readonly string file = Path.Combine(Files.Home, "data", "vault.json");
         byte[] key; Map head = new Map(); List<Login> all = new List<Login>(); HashSet<string> never = new HashSet<string>(); Login dropped; string why;
         readonly Dictionary<string, Login> asks = new Dictionary<string, Login>(); int asked;
@@ -179,7 +179,7 @@ namespace wren
         {
             Need(); var codes = all.ToDictionary(l => l.Id, l => Code(l.Pass)); var lists = new Dictionary<string, HashSet<string>>();
             foreach (var five in codes.Values.Select(c => c.Substring(0, 5)).Distinct().ToList())
-                using (var w = new WebClient()) { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; w.Headers["User-Agent"] = "wren-browser"; w.Headers["Add-Padding"] = "true"; string got; try { got = await w.DownloadStringTaskAsync("https://api.pwnedpasswords.com/range/" + five); } catch (WebException) { throw new Exception("I couldn’t reach haveibeenpwned.com. Try again in a while"); } lists[five] = new HashSet<string>(got.Split('\n').Select(x => x.Trim().Split(':')).Where(x => x.Length == 2 && x[1] != "0").Select(x => x[0])); }
+                using (var w = new WebClient()) { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; w.Headers["User-Agent"] = "nerdium-browser"; w.Headers["Add-Padding"] = "true"; string got; try { got = await w.DownloadStringTaskAsync("https://api.pwnedpasswords.com/range/" + five); } catch (WebException) { throw new Exception("I couldn’t reach haveibeenpwned.com. Try again in a while"); } lists[five] = new HashSet<string>(got.Split('\n').Select(x => x.Trim().Split(':')).Where(x => x.Length == 2 && x[1] != "0").Select(x => x[0])); }
             Need(); foreach (var l in all) { string c; if (codes.TryGetValue(l.Id, out c) && c == Code(l.Pass)) l.Leaked = lists[c.Substring(0, 5)].Contains(c.Substring(5)); } Save(); return all.Count(l => l.Leaked);
         }
         static string Code(string p) { using (var h = SHA1.Create()) return BitConverter.ToString(h.ComputeHash(Utf8.GetBytes(p))).Replace("-", ""); }

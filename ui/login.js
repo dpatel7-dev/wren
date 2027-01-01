@@ -35,6 +35,6 @@ function watch() {
       const b = t.closest?.('button,input[type=submit],input[type=button],[role=button],a'); if (b && !/show|hide|forgot|eye|reveal|google|apple|facebook/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || b.value || ''))) tell();
     };
     const leave = () => { const g = grab(); if (g?.pass) end(g); }; for (const k of ['submit', 'click', 'keydown']) addEventListener(k, on, true); addEventListener('pagehide', leave, true);
-    if (globalThis.wrenWatching) globalThis.wrenWatching(null); globalThis.wrenWatching = end;
+    if (globalThis.nerdiumWatching) globalThis.nerdiumWatching(null); globalThis.nerdiumWatching = end;
   });
 }

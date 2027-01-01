@@ -8,7 +8,7 @@ import { h, icon, $ } from './icons.js';
 import { ui, say, hush, shape, view } from './ui.js';
 import { guard, job } from './jobs.js';
 import { K, here } from './keys.js';
-import * as bird from './bird.js';
+import * as bird from './nert.js';
 
 export const MAY = { Camera: 'use your camera', CameraMicrophone: 'use your camera and microphone', Microphone: 'use your microphone', Geolocation: 'know where you are', Notifications: 'show you notifications', ClipboardRead: 'read what you’ve copied', MultipleAutomaticDownloads: 'download several files', FileReadWrite: 'change files you opened with it', LocalFonts: 'see which fonts you have', MidiSystemExclusiveMessages: 'use your music gear', WindowManagement: 'see your screens', OtherSensors: 'use your sensors' };
 const NAME = { Camera: 'Camera', CameraMicrophone: 'Camera and microphone', Microphone: 'Microphone', Geolocation: 'Where you are', Notifications: 'Notifications', ClipboardRead: 'Clipboard', MultipleAutomaticDownloads: 'Several downloads', FileReadWrite: 'Files', LocalFonts: 'Fonts', MidiSystemExclusiveMessages: 'Music gear', WindowManagement: 'Screens', OtherSensors: 'Sensors' };

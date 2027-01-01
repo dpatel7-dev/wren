@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""wren: a small, calm web browser. This is the Linux side.
+"""Nerdium: a web browser with its tabs in order. This is the Linux side.
 
-The interface and everything wren knows is in ui/, shared with Windows. This side only does what a page can't: hold the
-window, hold the tabs, and read and write wren's own few files. It answers the same questions as windows/Window.cs.
+The interface and everything Nerdium knows is in ui/, shared with Windows. This side only does what a page can't: hold the
+window, hold the tabs, and read and write Nerdium's own few files. It answers the same questions as windows/Window.cs.
 
 It needs GTK 3 and WebKitGTK, which most desktops have already:
   Debian, Ubuntu   python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
@@ -18,23 +18,28 @@ try:
     gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); gi.require_version('WebKit2', '4.1')
     from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
 except (ImportError, ValueError) as e:
-    sys.exit(f'wren needs GTK 3 and WebKitGTK 4.1, and something is missing: {e}\n\n' + __doc__.split('already:\n')[1])
+    sys.exit(f'Nerdium needs GTK 3 and WebKitGTK 4.1, and something is missing: {e}\n\n' + __doc__.split('already:\n')[1])
 
 HERE = Path(__file__).resolve().parent
 UI = next(p for p in (HERE / 'ui', HERE.parent / 'ui') if (p / 'index.html').exists())
-TEST = os.environ.get('WREN_HOME')
-DATA = Path(TEST or Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'wren')
-CACHE = Path(TEST, 'cache') if TEST else Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'wren'
+TEST = os.environ.get('NERDIUM_HOME')
+DATA = Path(TEST or Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'nerdium')
+if not TEST and not DATA.exists() and (DATA.parent / 'wren' / 'data').is_dir():
+    try:
+        (DATA.parent / 'wren').rename(DATA)  # it used to be called wren: bring everything along
+    except OSError:
+        pass
+CACHE = Path(TEST, 'cache') if TEST else Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'nerdium'
 PAGE = re.compile(r'\.(html?|xhtml|pdf|svg)$', re.I)
 KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml'}
 OTHERS = {'Chrome': 'google-chrome', 'Chromium': 'chromium', 'Edge': 'microsoft-edge', 'Brave': 'BraveSoftware/Brave-Browser', 'Vivaldi': 'vivaldi'}
 
 
-# ── wren's own files ──
+# ── Nerdium's own files ──
 def at(name):
     """The interface asks for files by name. Only these shapes of name exist, so it can't reach anything else."""
     if not isinstance(name, str) or not re.fullmatch(r'[a-z]{1,20}\.jsonl?', name):
-        raise ValueError("not one of wren's files")
+        raise ValueError("not one of Nerdium's files")
     (DATA / 'data').mkdir(parents=True, exist_ok=True, mode=0o700)
     return DATA / 'data' / name
 
@@ -247,9 +252,9 @@ class Page:
         elif hit.context_is_selection():
             mine.append(('Look it up', 'menu.look', {}))
         elif not hit.context_is_editable():
-            mine += [('Bird’s-eye view', 'menu.job', {'job': 'gist'}), ('Peck something off this page', 'menu.job', {'job': 'zap'})]
+            mine += [('The gist', 'menu.job', {'job': 'gist'}), ('Remove something from this page', 'menu.job', {'job': 'zap'})]
         for n, (name, what, m) in enumerate(mine):
-            a = Gio.SimpleAction.new(f'wren{n}', None)
+            a = Gio.SimpleAction.new(f'nerdium{n}', None)
             a.connect('activate', lambda *_, what=what, m=m: self.look() if what == 'menu.look' else self.say(what, **m))
             menu.insert(WebKit2.ContextMenuItem.new_from_gaction(a, name, None), n)
         if mine and menu.get_n_items() > len(mine):
@@ -313,13 +318,13 @@ class Page:
         self.say('tab.found', n=self.found, at=self.at)
 
     def eval(self, code, done):
-        """Ask the page something, in a world of wren's own that the page's scripts can't see."""
+        """Ask the page something, in a world of Nerdium's own that the page's scripts can't see."""
         def came(v, r):
             try:
                 done(json.loads(v.call_async_javascript_function_finish(r).to_string()), None)
             except (GLib.Error, ValueError) as e:
                 done(None, str(e))
-        self.view.call_async_javascript_function(f'const v = await ({code}); return JSON.stringify(v === undefined ? null : v);', -1, None, 'wren', None, None, came)
+        self.view.call_async_javascript_function(f'const v = await ({code}); return JSON.stringify(v === undefined ? null : v);', -1, None, 'nerdium', None, None, came)
 
     def past(self):
         """Where Back and Forward would go, so a tab can remember that while it sleeps."""
@@ -335,7 +340,7 @@ class Page:
         self.win.under.remove(self.view); self.view.destroy()
 
 
-# ── things wren is fetching ──
+# ── things Nerdium is fetching ──
 class Downloads:
     def __init__(self, win):
         self.win, self.all, self.n, self.ask, self.folder, self.run = win, {}, 0, False, '', format(int(time.time() * 1000), 'x')
@@ -405,15 +410,15 @@ class Window:
         c = self.main.get_cookie_manager(); c.set_persistent_storage(str(DATA / 'engine' / 'cookies.sqlite'), WebKit2.CookiePersistentStorage.SQLITE); c.set_accept_policy(WebKit2.CookieAcceptPolicy.NO_THIRD_PARTY)
         self.settings = WebKit2.Settings(enable_developer_extras=True, enable_back_forward_navigation_gestures=True, enable_smooth_scrolling=True, enable_media_stream=True, enable_encrypted_media=True, javascript_can_open_windows_automatically=False)
 
-        self.window = w = Gtk.ApplicationWindow(application=app, title='wren', icon_name='wren')
+        self.window = w = Gtk.ApplicationWindow(application=app, title='Nerdium', icon_name='nerdium')
         w.set_titlebar(Gtk.Box())  # an empty one: the edges and the shadow stay, and the interface draws the rest
         m = json.loads(read('window.json') or '{}'); w.set_default_size(int(m.get('w') or 1280), int(m.get('h') or 860)); w.set_size_request(520, 400)
         if m.get('max'):
             w.maximize()
         over = Gtk.Overlay(); self.under = Gtk.Stack(); over.add(self.under); w.add(over)
 
-        talk = WebKit2.UserContentManager(); talk.register_script_message_handler('wren'); talk.connect('script-message-received::wren', lambda _, r: self.hear(r.get_js_value().to_string()))
-        mine = WebKit2.WebContext.new_ephemeral(); mine.register_uri_scheme('wren', self.serve); s = mine.get_security_manager(); s.register_uri_scheme_as_secure('wren'); s.register_uri_scheme_as_cors_enabled('wren')
+        talk = WebKit2.UserContentManager(); talk.register_script_message_handler('nerdium'); talk.connect('script-message-received::nerdium', lambda _, r: self.hear(r.get_js_value().to_string()))
+        mine = WebKit2.WebContext.new_ephemeral(); mine.register_uri_scheme('nerdium', self.serve); s = mine.get_security_manager(); s.register_uri_scheme_as_secure('nerdium'); s.register_uri_scheme_as_cors_enabled('nerdium')
         self.ui = u = WebKit2.WebView(web_context=mine, user_content_manager=talk, settings=WebKit2.Settings(enable_developer_extras=bool(TEST), enable_page_cache=False, enable_write_console_messages_to_stdout=bool(TEST)))
         clear = Gdk.RGBA(); clear.parse('rgba(0,0,0,0)'); u.set_background_color(clear)
         u.connect('context-menu', lambda *_: True); u.connect('decide-policy', self.stay); u.connect('focus-in-event', lambda *_: setattr(self, 'in_page', False)); u.connect('web-process-terminated', self.fell_over); u.connect('size-allocate', lambda *_: GLib.idle_add(self.cut))
@@ -422,9 +427,9 @@ class Window:
         for on, yes in (('focus-in-event', True), ('focus-out-event', False)):
             w.connect(on, lambda *_, yes=yes: self.post(on='focus', yes=yes))
         Gtk.Settings.get_default().connect('notify::gtk-theme-name', lambda *_: self.post(on='look', dark=dark()))
-        w.show_all(); u.load_uri('wren://ui/index.html'); u.grab_focus()
-        if os.environ.get("WREN_RUN"):
-            GLib.timeout_add(4000, self.try_out, Path(os.environ["WREN_RUN"]).read_text("utf-8"))
+        w.show_all(); u.load_uri('nerdium://ui/index.html'); u.grab_focus()
+        if os.environ.get("NERDIUM_RUN"):
+            GLib.timeout_add(4000, self.try_out, Path(os.environ["NERDIUM_RUN"]).read_text("utf-8"))
 
     def try_out(self, script):
         """For tests/run.sh: run this in the interface, say what came of it, and leave."""
@@ -459,7 +464,7 @@ class Window:
 
     def stay(self, v, d, kind):
         """The interface never goes anywhere else."""
-        if kind == WebKit2.PolicyDecisionType.RESPONSE or (kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and d.get_navigation_action().get_request().get_uri().startswith('wren://ui/')):
+        if kind == WebKit2.PolicyDecisionType.RESPONSE or (kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and d.get_navigation_action().get_request().get_uri().startswith('nerdium://ui/')):
             return False
         d.ignore()
         return True
@@ -467,11 +472,11 @@ class Window:
     def fell_over(self, *_):
         for p in list(self.pages.values()):
             p.close()
-        self.pages, self.active = {}, None; self.ui.load_uri('wren://ui/index.html')
+        self.pages, self.active = {}, None; self.ui.load_uri('nerdium://ui/index.html')
 
     # talking with the interface
     def post(self, **m):
-        self.ui.evaluate_javascript(f'window.wrenHear && wrenHear({json.dumps(m)})', -1, None, None, None, None)
+        self.ui.evaluate_javascript(f'window.nerdiumHear && nerdiumHear({json.dumps(m)})', -1, None, None, None, None)
 
     def hear(self, text):
         m = json.loads(text); n = m.get('n')
@@ -492,7 +497,7 @@ class Window:
             else:
                 f = getattr(self, 'do_' + what.replace('.', '_'), None)
                 if not f:
-                    raise ValueError(f"wren doesn't know how to {what}")
+                    raise ValueError(f"Nerdium doesn't know how to {what}")
                 answer(f(m))
         except Exception as e:  # one thing that didn't work shouldn't take the browser with it
             answer(None, str(e) or type(e).__name__)
@@ -504,7 +509,7 @@ class Window:
 
     def do_safety(self, m): self.https = bool(m.get('https'))
     def do_reach(self, m): return {'os': 'linux'}
-    def do_vault_state(self, m): return {'state': 'off', 'why': 'On Linux, wren doesn’t keep passwords yet. A password manager of its own, like Bitwarden or KeePassXC, does that well.'}
+    def do_vault_state(self, m): return {'state': 'off', 'why': 'On Linux, Nerdium doesn’t keep passwords yet. A password manager of its own, like Bitwarden or KeePassXC, does that well.'}
 
     def do_perm_answer(self, m):
         r = self.perms.pop(m.get('perm'), None)
@@ -534,7 +539,7 @@ class Window:
             try:
                 f = s.save_finish(r); self.content.remove_all_filters(); self.content.add_filter(f)
             except GLib.Error as e:
-                print('wren could not set up the ad blocker:', e, file=sys.stderr)
+                print('Nerdium could not set up the ad blocker:', e, file=sys.stderr)
         self.store.save('guard', GLib.Bytes.new(json.dumps(rules).encode()), None, saved)
 
     def do_paint(self, m):
@@ -655,7 +660,7 @@ class Window:
     def do_win_min(self, m): self.window.iconify()
     def do_win_max(self, m): self.window.unmaximize() if self.window.is_maximized() else self.window.maximize()
     def do_win_close(self, m): self.closing()
-    def do_win_title(self, m): self.window.set_title(m.get('title') or 'wren')
+    def do_win_title(self, m): self.window.set_title(m.get('title') or 'Nerdium')
     def do_win_full(self, m): self.full(self.active, not self.is_full)
 
     def do_win_quit(self, m):
@@ -688,7 +693,7 @@ class Window:
     def do_dl(self, m): self.downloads.do(m.get('what'), m.get('dl'), m.get('path'))
 
     def do_dl_pick(self, m):
-        c = Gtk.FileChooserNative.new('Where should wren put downloads?', self.window, Gtk.FileChooserAction.SELECT_FOLDER, 'Here', 'Cancel')
+        c = Gtk.FileChooserNative.new('Where should Nerdium put downloads?', self.window, Gtk.FileChooserAction.SELECT_FOLDER, 'Here', 'Cancel')
         p = c.get_filename() if c.run() == Gtk.ResponseType.ACCEPT else None; c.destroy()
         return p
 
@@ -698,7 +703,7 @@ class Window:
         p = bookmarks_of(m.get('who'))
         return p.read_text('utf-8') if p else None
 
-    def do_default(self, m): subprocess.Popen(['xdg-settings', 'set', 'default-web-browser', 'wren.desktop'])
+    def do_default(self, m): subprocess.Popen(['xdg-settings', 'set', 'default-web-browser', 'nerdium.desktop'])
     def do_copy(self, m): Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(m.get('text', ''), -1)
 
     def do_memory(self, m):
@@ -763,10 +768,10 @@ class Window:
 
 class App(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id='io.github.dpatel7dev.wren', flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE | (Gio.ApplicationFlags.NON_UNIQUE if TEST else 0)); self.win = None
+        super().__init__(application_id='io.github.dpatel7dev.nerdium', flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE | (Gio.ApplicationFlags.NON_UNIQUE if TEST else 0)); self.win = None
 
     def do_command_line(self, c):
-        """Opening a link while wren is already running comes here too, in the one that's running."""
+        """Opening a link while Nerdium is already running comes here too, in the one that's running."""
         cwd, urls = c.get_cwd(), addresses(c.get_arguments()[1:])
         if not self.win:
             self.win = Window(self, urls)
@@ -778,5 +783,5 @@ class App(Gtk.Application):
 
 
 if __name__ == '__main__':
-    GLib.set_prgname('wren'); GLib.set_application_name('wren')
+    GLib.set_prgname('nerdium'); GLib.set_application_name('Nerdium')
     sys.exit(App().run(sys.argv))

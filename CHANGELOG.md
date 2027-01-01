@@ -1,20 +1,31 @@
 # What's new
 
+## 3.0.0
+
+- A new name, Nerdium, and a new look: element tiles in place of the telephone wire. The moving countries stay
+- Nert, who used to be called Miles, has glasses now
+- Tabs start again: groups with names and colours, tabs along the top or down the side, and the Table, which shows them all as elements
+- A new menu, with your account, zoom and everything else in one place
+- The box does sums, units, number bases, colours and elements
+- Darken a site, translate a page, and start a timer
+- An element of the day
+- What Wren kept comes along by itself
+
 ## 2.1.0
 
 - A moving country behind the start page: twelve of them, from DiceBoot. Settings can keep it moving even if your computer has movement switched off
-- Searches start sooner: a page is made ready while you type, and wren leaves pages of search results alone
-- When Google checks whether you're a robot, Miles offers to ask DuckDuckGo instead
-- Accounts: sign in to Google and GitHub once, and Miles offers to use them on other sites
+- Searches start sooner: a page is made ready while you type, and Nerdium leaves pages of search results alone
+- When Google checks whether you're a robot, Nert offers to ask DuckDuckGo instead
+- Accounts: sign in to Google and GitHub once, and Nert offers to use them on other sites
 - Pop a video out, and copy a clean link
 - A tidier start page and a shorter menu
 - A tab that wakes keeps your place, even if the page is slow to settle
 
 ## 2.0.0
 
-- A new name: wren
+- A new name: nerdium
 - A new look: tabs hang from a wire, under a sky that keeps the real time
-- Miles, a swallow, moves in. Tug the robin has retired
+- Nert, a swallow, moves in. Tug the robin has retired
 - Trips: pages you open from each other stay together, and can be folded up or put away for another day
 - Passwords on Windows: encrypted, with a main password if you want one, and checks for weak, repeated and leaked ones
 - Private connections first, warnings about look-alike addresses, and a card behind the padlock

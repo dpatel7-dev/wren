@@ -1,14 +1,14 @@
-// What Miles can do for you. All of it happens on this computer, and none of it is made up: he reads, counts, tidies,
+// What Nert can do for you. All of it happens on this computer, and none of it is made up: he reads, counts, tidies,
 // carries things and remembers.
 import { ask, tell } from './host.js';
 import { S, save } from './store.js';
 import { T, now, open, pick, close, arrange, put, sleep, changed, zapsFor, pathOf } from './tabs.js';
-import { inPage, byHand, read, show, zap, unzap, hide, pop } from './page.js';
+import { inPage, byHand, read, show, zap, unzap, hide, pop, darken } from './page.js';
 import { gist, forage, spare, grouped, laters, site, family, count, size, plain } from './brain.js';
 import { HOSTS } from './block.js';
 import { h, $ } from './icons.js';
 import { ui, menu, menuOpen, say, hush, panel, unpanel, view } from './ui.js';
-import * as bird from './bird.js';
+import * as bird from './nert.js';
 
 const feather = () => getComputedStyle(document.documentElement).getPropertyValue('--feather').trim();
 const page = t => !!t?.url && t.awake && t.shown && !t.error;
@@ -50,7 +50,7 @@ async function aloud(t) {
   if (ui.view !== 'reader' && !await clean(t)) return;
   quiet(); const mine = talk, lang = (ui.data.lang || navigator.language).slice(0, 2), all = voices(), v = all.find(x => x.lang.slice(0, 2) === lang && x.localService) || all.find(x => x.localService);
   if (!v) return say('This computer doesn’t have a voice of its own, and I won’t send the page away to be read.');
-  say('Singing it to you.', { Stop: quiet }, 0); const going = p => mine === talk && p.isConnected;
+  say('Reading it to you.', { Stop: quiet }, 0); const going = p => mine === talk && p.isConnected;
   for (const p of document.querySelectorAll('.reader [data-say]')) {
     if (!going(p)) break; $('.reader .now')?.classList.remove('now'); p.classList.add('now'); p.scrollIntoView({ block: 'center', behavior: 'smooth' });
     for (const s of p.textContent.match(/[^.!?]+[.!?]*\s*/g) || []) {
@@ -67,26 +67,26 @@ const byPlace = s => /:nth-of-type/.test(s) || /^#[\w-]{1,5}\b/.test(s);
 const stopTaking = () => { if (taking) inPage(taking.id, unzap).catch(() => {}); };
 async function take(t) {
   if (taking) return stopTaking();
-  if (ui.view) view(null); taking = t; bird.act('look'); say('Click anything you want pecked off. Press Esc when you’re done.', { Done: stopTaking }, 0); tell('focus', { page: true });
+  if (ui.view) view(null); taking = t; bird.act('look'); say('Click anything you want gone. Press Esc when you’re done.', { Done: stopTaking }, 0); tell('focus', { page: true });
   let gone = []; try { gone = await inPage(t.id, zap, feather()); } catch { /* the page went somewhere else */ }
   taking = null; bird.rest('look'); hush('say'); if (!gone?.length) return;
   const s = site(t.url), was = S.zaps[s] || []; bird.act('peck', 900); inPage(t.id, hide, [...zapsFor(t), ...gone]).catch(() => {});
   if (!t.private) { S.zaps[s] = [...was, ...gone.filter(g => !was.some(w => w.s === g)).map(g => byPlace(g) ? { s: g, p: pathOf(t.url) } : { s: g })]; save('zaps'); }
-  say(`Pecked ${count(gone.length, 'thing')} off.${t.private ? '' : ` I’ll keep ${gone.length === 1 ? 'it' : 'them'} off ${gone.some(byPlace) ? 'this page' : s}.`}`, { Undo: () => putBack(t, was) });
+  say(`Removed ${count(gone.length, 'thing')}.${t.private ? '' : ` I’ll keep ${gone.length === 1 ? 'it' : 'them'} off ${gone.some(byPlace) ? 'this page' : s}.`}`, { Undo: () => putBack(t, was) });
 }
 function putBack(t, only = []) { const s = site(t.url); if (only.length) S.zaps[s] = only; else delete S.zaps[s]; save('zaps'); tell('tab.reload', { id: t.id }); say('Put back.'); }
 
 // ── later ──
-export const later = (t, at = bird.el) => menu(at, ['Close it now, and have it fly back', ...laters().map(([name, when]) => ['clock', name, () => sendOff(t, when, name)])], { small: true });
+export const later = (t, at = bird.el) => menu(at, ['Close it now, and open it again…', ...laters().map(([name, when]) => ['clock', name, () => sendOff(t, when, name)])], { small: true });
 function sendOff(t, back, name) {
   const b = { u: t.url, t: t.title || t.url, i: t.icon, at: Date.now(), back }; S.away.push(b); save('away'); bird.act('happy', 1300); close(t.id);
-  say(`Off it flies. It’ll be back ${name[0].toLowerCase() + name.slice(1)}.`, { Undo: () => { S.away = S.away.filter(x => x !== b); save('away'); open({ url: b.u }); } });
+  say(`Put away. It’ll be back ${name[0].toLowerCase() + name.slice(1)}.`, { Undo: () => { S.away = S.away.filter(x => x !== b); save('away'); open({ url: b.u }); } });
 }
 /** Anything due? */
 export function land() {
   const due = S.away.filter(b => b.back <= Date.now()); if (!due.length) return; S.away = S.away.filter(b => b.back > Date.now()); save('away');
   let t; for (const b of due) { t = open({ url: b.u, behind: true }); t.title = b.t; t.icon = b.i; }
-  bird.act('peck', 1200); say(due.length === 1 ? `This flew back, like you asked: ${due[0].t.slice(0, 60)}` : `${due.length} pages flew back, like you asked.`, { 'Show me': () => { ui.view = null; pick(t.id); } }, 20000);
+  bird.act('peck', 1200); say(due.length === 1 ? `Back, like you asked: ${due[0].t.slice(0, 60)}` : `${due.length} pages are back, like you asked.`, { 'Show me': () => { ui.view = null; pick(t.id); } }, 20000);
 }
 
 // ── tidying ──
@@ -120,29 +120,48 @@ async function popOut(t) {
   if (r === 'none') say('I can’t see a video on this page. Start it playing, then ask me again.'); else if (r === 'cannot') say('This video won’t come out of its page.'); else if (r === 'out') { bird.act('happy', 900); say('There. Ask me again to put it back.', {}, 4000); }
 }
 
+/** Dark for bright pages, remembered for the site. */
+function dark(t) {
+  const s = site(t.url), on = !S.settings.darks.includes(s); S.settings.darks = on ? [...S.settings.darks, s] : S.settings.darks.filter(x => x !== s); save('settings'); inPage(t.id, darken, on).catch(() => {});
+  say(on ? `Lights down on ${s}. I’ll remember.` : `Lights up on ${s}.`, {}, 3500);
+}
+/** Google's translator, with this page in it. That tells Google the address, so it only happens when you ask. */
+export function translate(t) { open({ url: `https://translate.google.com/translate?sl=auto&tl=${(navigator.language || 'en').slice(0, 2)}&u=${encodeURIComponent(t.url)}`, from: t }); }
+
+// ── a timer, for getting on with something ──
+let until = 0, ticking = 0, tick = () => {}; export const onTick = f => { tick = f; };
+export const timer = () => { if (!until) return ''; const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); return s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s'; };
+export function stopTimer(quietly) { clearInterval(ticking); until = 0; tick(); if (!quietly) say('Stopped.', {}, 2000); }
+export function startTimer(min) {
+  until = Date.now() + min * 6e4; clearInterval(ticking); ticking = setInterval(() => { if (Date.now() >= until) { stopTimer(true); bird.act('happy', 2500); say(`That’s ${min} minutes. Stretch?`, { 'Another 5': () => startTimer(5), Done: () => {} }, 0); } else tick(); }, 1000); tick(); bird.act('look', 1200); say(`${min} minutes, starting now.`, {}, 2500);
+}
+
 export const JOBS = [
-  { id: 'gist', name: 'Bird’s-eye view', hint: 'The sentences that matter, and a way to look for the rest', icon: 'gist', words: 'gist summary summarize summarise tldr short key points outline ask', when: page, run: gistOf },
-  { id: 'clean', name: 'Clear skies', hint: 'Just the words and pictures, none of the clutter', icon: 'book', words: 'clean up reader reading mode view article plain', when: page, run: clean },
-  { id: 'aloud', name: 'Sing it to me', hint: 'Reads the page out loud', icon: 'voice', words: 'read aloud speak listen voice', when: page, run: aloud },
-  { id: 'zap', name: 'Peck something off', hint: 'Click anything on the page, and it stays gone', icon: 'zap', words: 'take remove hide zap block element banner popup annoying', when: page, run: take },
-  { id: 'pop', name: 'Pop the video out', hint: 'In a little window that stays on top', icon: 'film', words: 'video picture in picture pip float watch', when: page, run: popOut },
-  { id: 'link', name: 'Copy a clean link', hint: 'The address, without the bits that follow you around', icon: 'link', words: 'copy link address url share', when: t => !!t?.url, run: clean_link },
-  { id: 'later', name: 'Send it off, back later', hint: 'Closes this page now, and it flies back when you say', icon: 'clock', words: 'bring back snooze remind tomorrow migrate', when: t => !!t?.url && !t.private, run: t => later(t) },
-  { id: 'tidy', name: 'Line up the tabs', hint: 'Closes double and empty ones, and puts each site’s together', icon: 'broom', words: 'tidy tabs clean close duplicate sort group organise organize', run: tidy },
-  { id: 'nap', name: 'Settle the others', hint: 'Puts your other tabs to sleep, and gives back their memory', icon: 'nap', words: 'sleep memory ram free slow suspend hibernate', when: () => T.list.some(t => t.awake && t.id !== T.now), run: napAll },
-  { id: 'find', name: 'Retrace my steps', hint: 'Find something you read, by words that were on it', icon: 'find', words: 'find something i read recall remember search history where was', run: () => view('history', { ask: true }) },
+  { id: 'gist', name: 'The gist', hint: 'The sentences that matter, and a way to look for the rest', icon: 'gist', words: 'summary summarize summarise tldr short key points outline ask', when: page, run: gistOf },
+  { id: 'clean', name: 'Plain view', hint: 'Just the words and pictures, none of the clutter', icon: 'book', words: 'clean up reader reading mode article', when: page, run: clean },
+  { id: 'aloud', name: 'Read it to me', hint: 'Out loud, in your computer’s own voice', icon: 'voice', words: 'aloud speak listen voice', when: page, run: aloud },
+  { id: 'dark', name: 'Darken this site', hint: 'Turns a bright page dark. Again, and it goes back', icon: 'moon', words: 'dark mode night invert bright', when: page, run: dark },
+  { id: 'zap', name: 'Remove something', hint: 'Click anything on the page, and it stays gone', icon: 'zap', words: 'take hide zap block element banner popup annoying', when: page, run: take },
+  { id: 'pop', name: 'Pop the video out', hint: 'In a little window that stays on top', icon: 'film', words: 'picture in picture pip float watch', when: page, run: popOut },
+  { id: 'translate', name: 'Translate it', hint: 'Opens the page in Google Translate', icon: 'globe', words: 'language english', when: t => page(t) && !t.private && /^https?:/.test(t.url), run: translate },
+  { id: 'link', name: 'Copy a clean link', hint: 'The address, without the bits that follow you around', icon: 'link', words: 'address url share', when: t => !!t?.url, run: clean_link },
+  { id: 'later', name: 'Bring it back later', hint: 'Closes this page now, and opens it again when you say', icon: 'clock', words: 'snooze remind tomorrow', when: t => !!t?.url && !t.private, run: t => later(t) },
+  { id: 'timer', name: 'Start a timer', hint: 'For getting on with something', icon: 'timer', words: 'focus pomodoro minutes countdown', run: () => menu(bird.el, ['How long?', ...[5, 15, 25, 50].map(m => ['timer', m + ' minutes', () => startTimer(m)])], { small: true }) },
+  { id: 'tidy', name: 'Sort my tabs', hint: 'Closes double and empty ones, and groups each site’s together', icon: 'broom', words: 'tidy clean close duplicate group organise organize', run: tidy },
+  { id: 'nap', name: 'Put other tabs to sleep', hint: 'Gives back the memory they were using', icon: 'nap', words: 'sleep memory ram free slow suspend hibernate', when: () => T.list.some(t => t.awake && t.id !== T.now), run: napAll },
+  { id: 'find', name: 'Find something I read', hint: 'By any words that were on the page', icon: 'find', words: 'recall remember search history where was', run: () => view('history', { ask: true }) },
 ];
 export const job = id => id === 'guard' ? guardHere(now()) : JOBS.find(j => j.id === id)?.run(now());
 
-/** Click him (or press Alt + M) and this opens. */
+/** Click him (or press Alt + N) and this opens. */
 export function jobs() {
   if (menuOpen()) return hush('menu');
   const t = now(), here = page(t) && !ui.view, s = t?.url ? site(t.url) : '', zaps = here && zapsFor(t).length, free = S.settings.allow.includes(s);
-  const row = j => [j.icon, j.name, () => j.run(t), { title: j.hint }], fits = JOBS.filter(j => !j.when || j.when(t)), mine = here ? fits.filter(j => j.when === page || /later|link/.test(j.id)) : [], rest = fits.filter(j => j.when !== page && !/later|link/.test(j.id));
+  const row = j => [j.icon, j.name, () => j.run(t), { title: j.hint }], fits = JOBS.filter(j => !j.when || j.when(t)), own = /^(later|link|translate)$/, mine = here ? fits.filter(j => j.when === page || own.test(j.id)) : [], rest = fits.filter(j => j.when !== page && !own.test(j.id));
   menu(bird.el, [
     ...mine.map(row),
-    here && zaps && ['reload', `Put back what I pecked off (${zaps})`, () => putBack(t)],
-    here && S.settings.guard && ['shield', free ? 'Watch over this site again' : ui.uncounted ? 'Chasing off ads and trackers' : t.blocked ? `Chased off ${count(t.blocked, 'ad or tracker', 'ads and trackers')}` : 'No ads or trackers here', () => guardHere(t), { title: free ? 'It’s letting everything through now' : 'Site not working? Click to let everything through' }],
+    here && zaps && ['reload', `Put back what I removed (${zaps})`, () => putBack(t)],
+    here && S.settings.guard && ['shield', free ? 'Watch over this site again' : ui.uncounted ? 'Keeping ads and trackers out' : t.blocked ? `Kept out ${count(t.blocked, 'ad or tracker', 'ads and trackers')}` : 'No ads or trackers here', () => guardHere(t), { title: free ? 'It’s letting everything through now' : 'Site not working? Click to let everything through' }],
     here && '-', ...rest.map(row),
   ]);
 }

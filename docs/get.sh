@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gets wren's code from GitHub and installs it for you, on Linux. No sudo.
+# Gets Nerdium's code from GitHub and installs it for you, on Linux. No sudo.
 #
 #   curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/wren/main/docs/get.sh | sh
 #

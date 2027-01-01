@@ -1,4 +1,4 @@
-// "Is it really you?" Asks Windows Hello: your face, your finger, or your PIN. wren only hears yes or no.
+// "Is it really you?" Asks Windows Hello: your face, your finger, or your PIN. Nerdium only hears yes or no.
 
 using System;
 using System.Runtime.InteropServices;
@@ -9,7 +9,7 @@ using Windows.Foundation;
 using Windows.Security.Credentials.UI;
 #endif
 
-namespace wren
+namespace nerdium
 {
     static class Hello
     {

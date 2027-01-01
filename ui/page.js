@@ -59,9 +59,9 @@ export function show(text, colour) {
   return true;
 }
 
-/** Hide what Miles was asked to take away. */
+/** Hide what Nert was asked to take away. */
 export function hide(list) {
-  let s = document.getElementById('wren-hid'); if (!s) { s = document.createElement('style'); s.id = 'wren-hid'; (document.head || document.documentElement).append(s); }
+  let s = document.getElementById('nerdium-hid'); if (!s) { s = document.createElement('style'); s.id = 'nerdium-hid'; (document.head || document.documentElement).append(s); }
   s.textContent = list.length ? list.join(',') + '{display:none!important}' : '';
 }
 /** Point at something, click, and it's gone. Ends with Esc, and tells which things went. */
@@ -81,14 +81,14 @@ export function zap(colour) {
     };
     const move = e => { const t = document.elementFromPoint(e.clientX, e.clientY); on = t && t !== document.documentElement && t !== document.body ? t : null; if (!on) { box.style.display = 'none'; return; } const r = on.getBoundingClientRect(); Object.assign(box.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); };
     const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
-    const click = e => { stop(e); if (e.type !== 'click' || !on) return; const s = name(on); if (!s) return; gone.push(s); on.style.setProperty('display', 'none', 'important'); on = null; box.style.display = 'none'; document.documentElement.dataset.wrenZapped = gone.length; };
+    const click = e => { stop(e); if (e.type !== 'click' || !on) return; const s = name(on); if (!s) return; gone.push(s); on.style.setProperty('display', 'none', 'important'); on = null; box.style.display = 'none'; document.documentElement.dataset.nerdiumZapped = gone.length; };
     const key = e => { if (e.key === 'Escape') { stop(e); end(); } };
     const each = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'auxclick'];
-    const end = () => { box.remove(); for (const k of each) removeEventListener(k, click, true); removeEventListener('mousemove', move, true); removeEventListener('keydown', key, true); removeEventListener('wren-stop', end, true); delete document.documentElement.dataset.wrenZapped; done(gone); };
-    for (const k of each) addEventListener(k, click, true); addEventListener('mousemove', move, true); addEventListener('keydown', key, true); addEventListener('wren-stop', end, true);
+    const end = () => { box.remove(); for (const k of each) removeEventListener(k, click, true); removeEventListener('mousemove', move, true); removeEventListener('keydown', key, true); removeEventListener('nerdium-stop', end, true); delete document.documentElement.dataset.nerdiumZapped; done(gone); };
+    for (const k of each) addEventListener(k, click, true); addEventListener('mousemove', move, true); addEventListener('keydown', key, true); addEventListener('nerdium-stop', end, true);
   });
 }
-export function unzap() { dispatchEvent(new Event('wren-stop')); }
+export function unzap() { dispatchEvent(new Event('nerdium-stop')); }
 
 /** Close the empty gaps where ads would have been: the ad's own place, and whatever box was only there to hold it. */
 export function fold() {
@@ -114,4 +114,9 @@ export async function pop() {
   if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'back'; }
   const size = v => v.clientWidth * v.clientHeight * (v.paused ? 1 : 9), v = [...document.querySelectorAll('video')].filter(v => v.readyState > 0 && size(v) > 0).sort((a, b) => size(b) - size(a))[0]; if (!v) return 'none';
   if (!document.pictureInPictureEnabled || !v.requestPictureInPicture) return 'cannot'; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return 'out';
+}
+/** Turn a bright page dark, and its pictures back the right way round. */
+export function darken(on) {
+  let s = document.getElementById('nerdium-dark'); if (!on) { s?.remove(); return; } if (s) return; s = document.createElement('style'); s.id = 'nerdium-dark';
+  s.textContent = 'html{filter:invert(.92) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,embed,object,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}picture img{filter:none!important}'; (document.head || document.documentElement).append(s);
 }

@@ -2,7 +2,7 @@
 //   tell('tab.close', { id })        do this
 //   await ask('memory')              do this, and tell me what came of it
 //   on('tab.title', m => ...)        this happened
-const W = window.chrome?.webview, K = window.webkit?.messageHandlers?.wren;
+const W = window.chrome?.webview, K = window.webkit?.messageHandlers?.nerdium;
 const waiting = new Map(), ears = {}; let count = 0;
 
 const send = m => W ? W.postMessage(JSON.stringify(m)) : K.postMessage(JSON.stringify(m));
@@ -16,7 +16,7 @@ export const ask = (what, m = {}) => new Promise((yes, no) => { const n = ++coun
 
 export async function connect() {
   if (W) W.addEventListener('message', e => hear(e.data));
-  else if (K) window.wrenHear = hear;
-  else throw document.body.textContent = "This is the inside of wren, the browser. It needs its program around it: see README.md.";
+  else if (K) window.nerdiumHear = hear;
+  else throw document.body.textContent = "This is the inside of Nerdium, the browser. It needs its program around it: see README.md.";
   return ask('hello');
 }

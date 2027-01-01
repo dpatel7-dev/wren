@@ -1,7 +1,7 @@
-// wren: a small web browser where tabs hang from a wire. This is the Windows side.
+// Nerdium: a small web browser where tabs hang from a wire. This is the Windows side.
 //
-// The interface and everything wren knows is in ui/, shared with Linux. This side only does what a page can't:
-// hold the window, hold the tabs, and read and write wren's own few files.
+// The interface and everything Nerdium knows is in ui/, shared with Linux. This side only does what a page can't:
+// hold the window, hold the tabs, and read and write Nerdium's own few files.
 
 using System;
 using System.Collections.Generic;
@@ -11,12 +11,12 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("wren")]
-[assembly: AssemblyProduct("wren")]
-[assembly: AssemblyDescription("wren")]
+[assembly: AssemblyTitle("Nerdium")]
+[assembly: AssemblyProduct("Nerdium")]
+[assembly: AssemblyDescription("Nerdium")]
 [assembly: AssemblyCopyright("MIT licence")]
 
-namespace wren
+namespace nerdium
 {
     static class Program
     {
@@ -26,10 +26,10 @@ namespace wren
             if (args.Length > 0 && (args[0] == "--setup" || args[0] == "--unsetup")) return Reach.Setup(args); // the installer asks, no window
             var urls = Addresses(args);
             bool first;
-            using (var one = new Mutex(true, @"Local\wren." + Files.Mark, out first))
+            using (var one = new Mutex(true, @"Local\nerdium." + Files.Mark, out first))
             {
                 if (!first) { Ear.Tell(urls); return 0; }
-                Native.SetCurrentProcessExplicitAppUserModelID("wren.Browser");
+                Native.SetCurrentProcessExplicitAppUserModelID("nerdium.Browser");
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new Window(urls));
                 GC.KeepAlive(one);
@@ -52,11 +52,11 @@ namespace wren
         }
     }
 
-    /// <summary>Opening a link while wren is already running: the second wren tells the first one, and leaves.</summary>
+    /// <summary>Opening a link while Nerdium is already running: the second Nerdium tells the first one, and leaves.</summary>
     class Ear : NativeWindow
     {
         readonly Action<List<string>> heard;
-        static string Name { get { return "wren.ear." + Files.Mark; } }
+        static string Name { get { return "nerdium.ear." + Files.Mark; } }
         public Ear(Action<List<string>> heard) { this.heard = heard; CreateHandle(new CreateParams { Caption = Name, Parent = (IntPtr)(-3) }); }
 
         public static void Tell(List<string> urls)
