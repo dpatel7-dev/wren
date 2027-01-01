@@ -245,24 +245,23 @@ namespace wren
 
         // ── asking the page something, in wren's own world ──
         async Task<Map> Tool(string method, Map m) { return Json.Read(await V.CallDevToolsProtocolMethodAsync(method, Json.Write(m))); }
-        /// <summary>A place to ask from. The engine can turn this down ("Class not registered") at the very moment one page makes way for the next. Nothing has run yet, so it's safe to ask again.</summary>
-        async Task<double> World()
+        /// <summary>Just as one page makes way for the next, the engine can turn a question down ("Class not registered"). If it did so at once,
+        /// the question never ran, so ask again. Not when it was meant as your click (hand): that must never happen twice.</summary>
+        public async Task<object> Eval(string code, bool hand = false)
         {
+            Map r;
             for (int i = 0; ; i++)
             {
+                var asked = DateTime.UtcNow;
                 try
                 {
                     var frame = (await Tool("Page.getFrameTree", new Map())).Sub("frameTree").Sub("frame").Str("id");
-                    return (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "wren" } })).Num("executionContextId");
+                    var world = (await Tool("Page.createIsolatedWorld", new Map { { "frameId", frame }, { "worldName", "wren" } })).Num("executionContextId"); asked = DateTime.UtcNow;
+                    r = await Tool("Runtime.evaluate", new Map { { "expression", code }, { "contextId", world }, { "awaitPromise", true }, { "returnByValue", true }, { "userGesture", hand } }); break;
                 }
-                catch (Exception) { if (i == 3 || closed) throw; }
-                await Task.Delay(120);
+                catch (Exception) { if (hand || closed || i == 4 || (DateTime.UtcNow - asked).TotalMilliseconds > 400) throw; }
+                await Task.Delay(150);
             }
-        }
-        public async Task<object> Eval(string code, bool hand = false)
-        {
-            var world = await World();
-            var r = await Tool("Runtime.evaluate", new Map { { "expression", code }, { "contextId", world }, { "awaitPromise", true }, { "returnByValue", true }, { "userGesture", hand } });
             if (r.ContainsKey("exceptionDetails")) throw new Exception(r.Sub("exceptionDetails").Sub("exception").Str("description", "the page said no"));
             object v; r.Sub("result").TryGetValue("value", out v); return v;
         }
