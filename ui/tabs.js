@@ -111,6 +111,13 @@ export const zapsFor = t => (S.zaps[site(t.url)] || []).filter(z => !z.p || z.p 
 export const pathOf = url => { try { return new URL(url).pathname; } catch { return ""; } };
 
 // ── what the pages are up to ──
+/** Where you left it. Now and then the engine loses the request while a page is just settling in, so look whether it worked. */
+async function backTo(t, y) {
+  const url = t.url; for (let i = 0; i < 5; i++) {
+    try { await inPage(t.id, scroll, y); } catch { /* not ready yet */ } await new Promise(r => setTimeout(r, 350)); if (!t.awake || t.url !== url) return;
+    try { if ((await inPage(t.id, probe)).y > 0) return; } catch { /* look again */ }
+  }
+}
 /** Places whose certificate was wrong. Even if you go in anyway, they don't get a padlock. */
 export const risky = new Set();
 on('tab.opened', m => { const from = by(m.from), t = make({ id: m.id, url: m.url && m.url !== 'about:blank' ? m.url : '', private: m.private, awake: true, loading: true, from: m.from }); if (from && !from.pinned) t.trip = from.trip; T.list.splice(from ? after(from) : T.list.length, 0, t); if (m.behind) tellAll('list'); else pick(t.id); keep(); });
@@ -136,7 +143,7 @@ on('tab.done', m => {
   else if (t.broken) {
     if (t.http) { const u = t.http; t.http = null; if (!S.settings.https) { go(u, t); return; } if (!/^(HostName|Disconn)/.test(m.why)) { t.error = { why: 'NoHttps', url: u }; t.url ||= u; tellAll('done', t); keep(); return; } } // it was only a guess that it would be https
     t.error = { why: m.why, url: t.goal || t.url }; t.url ||= t.error.url;
-  } else if (m.ok) { t.shown = true; if (t.wakeTo) inPage(t.id, scroll, t.wakeTo).catch(() => {}); t.wakeTo = 0; seen(t); }
+  } else if (m.ok) { t.shown = true; if (t.wakeTo) backTo(t, t.wakeTo); t.wakeTo = 0; seen(t); }
   tellAll('done', t); keep();
 });
 /** It only speaks plain http, and you asked to be told. */
