@@ -1,4 +1,4 @@
-# Push a tag like v2.0.0, and this builds wren-setup.exe and puts it on a release, where the install page looks for it.
+# Publish a release with a tag like v2.1.0 (or push the tag), and this builds wren-setup.exe and puts it on that release.
 name: release
 on: { push: { tags: ['v*'] } }
 permissions: { contents: write }
@@ -10,6 +10,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./setup/build.ps1
         shell: powershell
-      - run: gh release create $env:GITHUB_REF_NAME out/wren-setup.exe --title "wren $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md
-        shell: powershell
+      - run: |
+          gh release view $env:GITHUB_REF_NAME 2>$null
+          if ($LASTEXITCODE) { gh release create $env:GITHUB_REF_NAME --title "wren $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md }
+          gh release upload $env:GITHUB_REF_NAME out/wren-setup.exe --clobber
+          exit $LASTEXITCODE
+        shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
