@@ -1,5 +1,5 @@
 #!/bin/sh
-# The same tests, in the Chromium edition. First: cd chromium && npm install.  Without a screen: xvfb-run -a sh tests/chromium.sh
+# The same tests, in the Chromium edition. First: cd chromium && npm install && node node_modules/electron/install.js.  Without a screen: xvfb-run -a sh tests/chromium.sh
 #   sh tests/chromium.sh live      one of them: brain, live or safe
 cd "$(dirname "$0")/.." || exit 1
 bad=0; site=; electron=${ELECTRON:-chromium/node_modules/.bin/electron}
