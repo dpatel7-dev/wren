@@ -9,27 +9,28 @@ helps with the rest. For Windows, and for Linux if you don't mind being the firs
 
 ## Get it
 
-**Windows 10 or 11.** Right-click Start, choose **Terminal** (or **Windows PowerShell**), paste this and press Enter:
+**Windows 10 or 11:** [download nerdium-setup.exe](https://nerdium-browser.netlify.app/download/nerdium-setup.exe) and open it. No administrator password. It
+isn't signed by a company, so Windows will warn you: **More info**, then **Run anyway**. Smart App Control (on some newer PCs) may refuse it. After that it
+keeps itself up to date.
 
-```
-powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex"
-```
-
-It builds Nerdium on your PC with the compiler that's already in Windows, and puts it in Start and on your desktop. No administrator password.
-If you had Wren, it takes that off and brings your things along. Windows doesn't let any program pin itself to the taskbar, so Nert shows you the
-two clicks. It isn't signed by a company, so Smart App Control (on some newer PCs) may refuse to run it.
-
-**Linux**, with GTK 3 and WebKitGTK 4.1 (it tells you the line to type if they're missing):
+**Linux**, the bare-bones one, from a terminal:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.sh | sh
 ```
 
+`nerdium --update` gets the newest, `nerdium --full` opens it with everything, and `nerdium --remove` takes it off.
+
 > **Untested on a real Linux computer.** Its own tests pass on Ubuntu 24.04 on a machine without a screen. Nobody has sat down and used it.
 
-Lines like these run whatever they fetch, so read them first if you like: [get.ps1](docs/get.ps1), [get.sh](docs/get.sh). If you have the code
-already, run `install.ps1` or `install.sh` from its folder instead. Every step, with pictures, is at
-[nerdium-browser.netlify.app](https://nerdium-browser.netlify.app/).
+**Nerdium Lite** is the same browser on the engine Windows already has (WebView2). It's half a megabyte, and has no authenticator or cloud. In Terminal:
+
+```
+powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex"
+```
+
+The two sit side by side. The big one brings Lite's settings along, and offers to bring its passwords. Lines like these run whatever they fetch, so read them
+first if you like: [get.sh](docs/get.sh), [get.ps1](docs/get.ps1).
 
 ## Tabs
 
@@ -67,12 +68,33 @@ Click him, or press Alt + N:
 | **Put other tabs to sleep** | Gives back the memory they were using. |
 | **Find something I read** | By any words that were on it. (Off until you say yes.) |
 
+## The start page
+
+Press **Customise**. Move anything, take it off, or add widgets: a calendar, a timer, a calculator, 2FA codes, world clocks, memory, recent pages, a note. Saved
+pages can be elements, icons or a list; right-click one to rename it, recolour it or remove it. There are twelve moving backgrounds, six logos (the number on
+them is the version you have), and a pixel style with chunky corners and letters.
+
+![A start page with codes, a calendar and a calculator beside the search box](docs/widgets.png)
+
+## The authenticator
+
+The six-digit codes sites ask for, behind the keyhole at the top right (Alt + K). Open the page with the square code and press **Scan**, and it reads it off the
+page. When a site asks for a code, Nert offers to fill it in. The secrets are encrypted with your passwords, and the page that shows the digits never sees them.
+
+Keep each site's backup codes somewhere else, like on paper. A code on the same computer as the password is handy, and safer than no code at all, but for your most
+important account a phone is safer still.
+
+## Nerdium Cloud
+
+Your settings, saved pages and groups on every computer. They're encrypted on yours first (AES-256-GCM, with a key from your sync password by PBKDF2, 600,000
+rounds), so the server keeps a box it can't open. Passwords and codes don't go at all. It needs a server of its own: see [cloud/](cloud/README.md).
+
 ## Passwords and accounts
 
-On Windows, Nerdium offers to remember passwords, fills them in when you say so, makes up strong ones, brings yours over from Chrome or Edge, and can
-check them against known leaks without sending them anywhere. They're kept in one file, sealed with AES-256 and signed with HMAC-SHA256. Windows
-holds the key for your account, or you can set a main password (PBKDF2, 600,000 rounds). Programs you run yourself could get past the first of those,
-but not the second while it's locked. On Linux it doesn't keep passwords yet.
+Nerdium offers to remember passwords, fills them in when you say so, makes up strong ones, brings yours over from Chrome or Edge, and can
+check them against known leaks without sending them anywhere. They're kept in one encrypted file (AES-256-GCM). Your computer's keychain
+holds the key for your account, or you can set a main password (scrypt). Programs you run yourself could get past the first of those, but not the second while
+it's locked. Lite does the same with AES-256 and HMAC, on Windows only.
 
 Sign in to **Google and GitHub** once, on their own pages. When another site has a button for them, Nert offers to press it. Nerdium only knows
 whether you're signed in: it never sees that password, and isn't given a key to your account.
@@ -83,12 +105,13 @@ whether you're signed in: it never sees that password, and isn't given a key to 
 - **Look-alike addresses.** It warns you when an address is dressed up as one you know.
 - **Ads and trackers are kept out.** If that breaks a site, click its padlock and let that one through.
 - **Pages can't talk to Nerdium.** When it needs to read one, it looks from a world of its own that the page can't see.
-- **The engine is kept up to date by your system.** On Windows, Microsoft's checks for dangerous sites and downloads are on. WebKitGTK has no such check.
+- **The engine is Nerdium's to keep up to date**, so take updates when it offers them: old Chromiums have known holes. It has no list of dangerous sites to check, as Chrome
+  has. Lite does, because its engine is Microsoft's.
 - **Nothing about you is sent anywhere** by Nerdium. No accounts, no counting. What you type goes to the search engine you chose, once you press Enter.
-- **What it keeps is on your computer**: `%LOCALAPPDATA%\nerdium\data`, or `~/.local/share/nerdium/data`. Except for the passwords, they're plain files.
+- **What it keeps is on your computer**: `%LOCALAPPDATA%\nerdium-chromium\data`, or `~/.local/share/nerdium-chromium/data`. Except for the passwords, they're plain files.
 
-It has not been looked over by a security professional. **It's not a VPN**: sites still see your internet address. There are no extensions, there's
-one window, and nothing syncs between computers.
+It has not been looked over by a security professional. **It's not a VPN**: sites still see your internet address. There are no extensions, and
+there's one window.
 
 ## Light on memory
 
@@ -110,20 +133,21 @@ The countries behind the start page are from [DiceBoot](https://github.com/dpate
 ## For people who like code
 
 ```
-powershell -ExecutionPolicy Bypass -File build.ps1 -Run      build it and open it (Windows)
-powershell -ExecutionPolicy Bypass -File tests\run.ps1       the tests: they drive the real thing, off the screen
-powershell -ExecutionPolicy Bypass -File setup\build.ps1     make nerdium-setup.exe
-python3 linux/nerdium                                        run it from here (Linux)
-sh tests/run.sh                                              the same tests (Linux)
+cd chromium && npm install && npm start                      run it from here
+npm run exe                                                  make nerdium-setup.exe (on Windows)
+sh tests/chromium.sh        tests\chromium.ps1               the tests: they drive the real thing
+python3 tests/cloud.py                                       the cloud's tests
+build.ps1, tests\run.ps1    linux/nerdium, tests/run.sh      the same for Lite
 ```
 
 | | |
 | --- | --- |
-| `ui/` | the browser: everything you see, and everything Nerdium knows. The same on both systems, no framework, nothing to build |
-| `ui/brain.js`, `ui/reckon.js` | the thinking, and the sums. `ui/jobs.js` is what Nert can do, `ui/nert.js` is him |
-| `ui/strip.js`, `ui/table.js` | the tabs, and the Table |
-| `windows/`, `linux/` | the thin program around it. `windows/Vault.cs` is the passwords |
-| `setup/`, `docs/` | the Windows installer, and the website |
-| `tests/` | `brain.js` for the thinking, `live.js` for the real thing, `safe.js` for passwords and safety |
+| `ui/` | the browser: everything you see, and everything Nerdium knows. The same in every edition, no framework, nothing to build |
+| `chromium/` | the program around it, on Electron. `vault.js` is the passwords and codes |
+| `windows/`, `linux/` | the same program for Lite, on WebView2 and WebKitGTK |
+| `cloud/`, `docs/` | the server and its dashboard, and the website |
+| `tests/` | one set of tests for every edition |
 
-MIT licence. On Windows it comes with Microsoft's [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) library (its licence is in `windows/lib`). The website's lettering is Hanken Grotesk (its licence is in `docs/fonts`).
+To publish a version: change `VERSION`, then make a release on GitHub with a tag like `v4.0.0`. GitHub builds the .exe and adds it.
+
+MIT licence. On Windows it comes with Microsoft's [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) library (its licence is in `windows/lib`). The lettering is Hanken Grotesk and Pixelify Sans, and the square codes are read by jsQR; their licences are beside them.

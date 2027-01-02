@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Nothing on this page comes from anywhere else, and this line makes the browser hold it to that. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light">
 <title>Nerdium, a web browser in its element</title>
 <meta name="description" content="Nerdium is a free web browser for Windows. Tabs that sort themselves into groups, a box that does sums, encrypted passwords, and a bird in glasses called Nert.">
@@ -26,12 +26,12 @@
 
 <header class="hero">
   <canvas class="country" aria-hidden="true"></canvas>
-  <nav aria-label="On this page"><a class="brand" href="#"><span class="logo" aria-hidden="true"><i>119</i>Nr</span>Nerdium</a><a href="#table">What it does</a><a href="#look">Have a look</a><a href="#honest">Before you ask</a><a class="get" href="#get">Get it</a></nav>
+  <nav aria-label="On this page"><a class="brand" href="#"><span class="logo" aria-hidden="true"><i class="version">4.0.0</i>Nr</span>Nerdium</a><a href="#table">What it does</a><a href="#look">Have a look</a><a href="#honest">Before you ask</a><a class="get" href="/download/nerdium-setup.exe">Download</a></nav>
   <div class="pitch">
     <h1>A web browser, in its element.</h1>
     <p>Nerdium keeps your tabs in order, does your sums as you type, and has a small bird in glasses to help with the rest.</p>
-    <div class="paste"><code id="win-line">powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex"</code></div>
-    <p class="how">Free, for Windows 10 and 11. Paste that into Terminal, or <a href="#get">see every step</a>.</p>
+    <p class="go"><a class="download" href="/download/nerdium-setup.exe">Download for Windows</a><a class="other" href="#linux">Get it on Linux</a></p>
+    <p class="how">Free, for Windows 10 and 11. Version <span class="version">4.0.0</span>, 108 MB. <a href="#get">What happens next</a></p>
   </div>
   <figure class="window"><div id="nert" aria-hidden="true"></div><img src="home.png" width="1280" height="800" alt="Nerdium’s start page: a clock, one box to type in, and eight sites as element tiles, over green pixel hills. Nert, a blue pixel bird in glasses, sits on the box."></figure>
   <button type="button" class="elsewhere" hidden>Somewhere else</button>
@@ -64,11 +64,16 @@
         <div data-s="Se" data-c="3"><dt>Search</dt><dd>One box for addresses, searches, open tabs and pages you’ve been to. Google, unless you pick another.</dd></div>
         <div data-s="Ca" data-n="Sums" data-c="3"><dt>Calculator</dt><dd>Sums, units, number bases and colours, answered as you type. Try it further down.</dd></div>
         <div data-s="As" data-c="3"><dt>Ask an AI</dt><dd>Opens Google AI Mode, ChatGPT, Claude, Perplexity or Duck.ai with your question in it. They’re other companies’ sites.</dd></div>
-        <div data-s="Pa" data-c="4"><dt>Passwords</dt><dd>Encrypted on your PC. It makes strong ones, brings yours over from Chrome, and checks for leaks without sending them anywhere. On Windows.</dd></div>
+        <div data-s="Pa" data-c="4"><dt>Passwords</dt><dd>Encrypted on your PC. It makes strong ones, brings yours over from Chrome, and checks for leaks without sending them anywhere.</dd></div>
+        <div data-s="Am" data-c="4" data-n="2FA codes"><dt>Authenticator</dt><dd>The six-digit codes sites ask for, built in. It scans the square code off the page, and fills the digits in when you say so.</dd></div>
+        <div data-s="N" data-c="4" data-n="Cloud"><dt>Nerdium Cloud</dt><dd>Your settings, saved pages and groups on every computer. They’re locked before they leave, so the server can’t read them. Passwords and codes don’t go at all.</dd></div>
         <div data-s="Ac" data-c="4"><dt>Accounts</dt><dd>Sign in to Google and GitHub once. When another site has a button for them, Nert offers to press it.</dd></div>
         <div data-s="Pr" data-n="Private" data-c="4"><dt>Private tabs</dt><dd>No history, and they forget you when they close.</dd></div>
         <div data-s="S" data-c="4"><dt>Safety</dt><dd>Private connections first, ads and trackers kept out, and a warning when an address is dressed up as one you know.</dd></div>
         <div data-s="Ba" data-n="Scenes" data-c="5"><dt>Backgrounds</dt><dd>Twelve little countries behind the start page, always on the move. It’s the one at the top of this page, too.</dd></div>
+        <div data-s="Cu" data-c="5" data-n="Customise"><dt>Customise</dt><dd>Move anything on the start page, take it off, or add a calendar, clocks, codes, a calculator and more.</dd></div>
+        <div data-s="Pt" data-c="5" data-n="Pixels"><dt>Pixel touches</dt><dd>Chunky corners and letters, if you like them. There are six logos too, with a pixel tile, a block of ore, a gem, and Nert among them.</dd></div>
+        <div data-s="U" data-c="0" data-n="Updates"><dt>Updates itself</dt><dd>It looks for a new version every few hours, and asks before it restarts.</dd></div>
       </dl>
     </div>
   </div>
@@ -84,7 +89,7 @@
 <section id="look" aria-labelledby="h-look">
   <div class="wrap">
     <h2 id="h-look">Have a look</h2>
-    <div class="shots" role="group" aria-label="Pictures"><button type="button" data-pic="tabs.png" aria-pressed="true">Groups of tabs</button><button type="button" data-pic="table.png" aria-pressed="false">The Table</button><button type="button" data-pic="menu.png" aria-pressed="false">The menu</button><button type="button" data-pic="side.png" aria-pressed="false">Dark, tabs at the side</button><button type="button" data-pic="passwords.png" aria-pressed="false">Passwords</button></div>
+    <div class="shots" role="group" aria-label="Pictures"><button type="button" data-pic="tabs.png" aria-pressed="true">Groups of tabs</button><button type="button" data-pic="widgets.png" aria-pressed="false">Widgets</button><button type="button" data-pic="pixel.png" aria-pressed="false">Pixels</button><button type="button" data-pic="codes.png" aria-pressed="false">Authenticator</button><button type="button" data-pic="table.png" aria-pressed="false">The Table</button><button type="button" data-pic="menu.png" aria-pressed="false">The menu</button><button type="button" data-pic="side.png" aria-pressed="false">Dark, tabs at the side</button><button type="button" data-pic="passwords.png" aria-pressed="false">Passwords</button></div>
     <figure><img id="shot" src="tabs.png" width="1280" height="800" loading="lazy" alt="Nerdium with a page open. Above it are two groups of tabs, each with a coloured name."></figure>
   </div>
 </section>
@@ -96,9 +101,9 @@
       <div><dt>Is it a VPN?</dt><dd>No. Sites still see your internet address.</dd></div>
       <div><dt>Does it have extensions?</dt><dd>No. If you live by one, you’ll miss it.</dd></div>
       <div><dt>What about a second window?</dt><dd>There’s one. Groups do most of what a second is for.</dd></div>
-      <div><dt>Does it sync?</dt><dd>No. Two computers are two separate Nerdiums.</dd></div>
+      <div><dt>Does it sync?</dt><dd>Settings, saved pages and groups, once Nerdium Cloud is switched on. Not passwords or codes.</dd></div>
       <div><dt>Is it finished?</dt><dd>It’s one person’s project, and no security expert has been over it. Keep your usual browser as well.</dd></div>
-      <div><dt>What’s it made with?</dt><dd>The web engine your PC already has, Microsoft WebView2, which Windows keeps up to date.</dd></div>
+      <div><dt>What’s it made with?</dt><dd>Its own Chromium, the engine inside Chrome, by way of Electron. There’s also Nerdium Lite, half a megabyte, which borrows the engine Windows has.</dd></div>
     </dl>
   </div>
 </section>
@@ -107,19 +112,20 @@
   <div class="wrap">
     <h2 id="h-get">Get it on Windows</h2>
     <ol class="steps">
-      <li><span>Right-click the Start button and choose <b>Terminal</b>. On Windows 10 it’s called <b>Windows PowerShell</b>.</span></li>
-      <li><span>Copy this line.</span><div class="paste"><code>powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex"</code></div></li>
-      <li><span>Click in the Terminal window, press <kbd>Ctrl</kbd> and <kbd>V</kbd> together, then <kbd>Enter</kbd>. It takes about a minute.</span></li>
-      <li><span>Nerdium opens, and Nert shows you round. It’s on your desktop and in Start from then on.</span></li>
+      <li><span><a class="download" href="/download/nerdium-setup.exe">Download for Windows</a></span></li>
+      <li><span>Open <b>nerdium-setup.exe</b>. It’s in your Downloads folder.</span></li>
+      <li><span>Windows will probably say “Windows protected your PC”, because the file isn’t signed by a company. Click <b>More info</b>, then <b>Run anyway</b>. Only do that if you got it from this page.</span></li>
+      <li><span>Nerdium opens by itself, and Nert shows you round. From then on it keeps itself up to date.</span></li>
     </ol>
-    <p class="aside">No administrator password. It builds Nerdium on your own PC, with a tool Windows already has. A line like this runs whatever it fetches, so only paste ones from places you trust: you can <a href="get.ps1">read this one first</a>. Some new PCs have Smart App Control, which may refuse it. Please don’t switch that off just for this.</p>
-    <p class="aside">Had Wren? This is the same browser with a new name. The line above swaps it, and brings your things along.</p>
+    <p class="aside">No administrator password. Some new PCs have Smart App Control, which may refuse it altogether. Please don’t switch that off just for this.</p>
+    <p class="aside">Had Nerdium 3, or Wren? That one’s called Nerdium Lite now, and the two sit side by side. Your settings come along by themselves, and the setup offers to bring your passwords.</p>
     <div class="after">
       <div><h3>Keep it in your taskbar</h3><ol><li>Open Nerdium.</li><li>Right-click its picture in the bar at the bottom.</li><li>Choose <b>Pin to taskbar</b>.</li></ol></div>
-      <div><h3>Make it your usual browser</h3><ol><li>Click the three dots, then <b>Settings</b>.</li><li>Click <b>Make it Nerdium</b>.</li><li>Press <b>Set default</b> on the page Windows opens.</li></ol></div>
+      <div><h3>Make it your usual browser</h3><ol><li>Click the three dots, then <b>Settings</b>.</li><li>Click <b>Make it Nerdium</b>.</li><li>Find Nerdium on the page Windows opens, and press <b>Set default</b>.</li></ol></div>
       <div><h3>Take it off again</h3><ol><li>Open Windows Settings, <b>Apps</b>, <b>Installed apps</b>.</li><li>Find Nerdium, and choose <b>Uninstall</b>.</li></ol></div>
     </div>
-    <div class="linux"><h3>On Linux</h3><p>Nobody has used it on a real Linux desktop yet. Its own tests pass on Ubuntu, and you’d be the first to try it by hand. It doesn’t keep passwords there.</p><div class="paste"><code>curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.sh | sh</code></div></div>
+    <div class="linux" id="linux"><h3>On Linux</h3><p>The bare-bones one: tabs, search, passwords and codes, on its own Chromium. Paste this into a terminal. Afterwards, <code>nerdium --update</code> gets the newest, and <code>nerdium --full</code> opens it with everything. Its tests pass on Ubuntu, but nobody has used it on a real Linux desktop yet.</p><div class="paste"><code>curl -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.sh | sh</code></div></div>
+    <div class="linux"><h3>Nerdium Lite, for Windows</h3><p>Half a megabyte, on the engine Windows already has. No authenticator or cloud. Paste this into Terminal:</p><div class="paste"><code>powershell -c &quot;curl.exe -fsSL https://raw.githubusercontent.com/dpatel7-dev/nerdium/main/docs/get.ps1 | Out-String | iex&quot;</code></div></div>
   </div>
 </section>
 </main>

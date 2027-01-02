@@ -1,5 +1,16 @@
 # What's new
 
+## 4.0.0
+
+- Nerdium has its own Chromium now, and a proper installer. The one on Windows' engine is called Nerdium Lite, and sits beside it
+- It keeps itself up to date
+- An authenticator for 2FA codes: it scans them off the page, and fills them in
+- A start page you can change: move, add and remove everything on it, with eight new widgets
+- Six logos with the version on them, and a pixel style
+- Nerdium Cloud: settings, saved pages and groups on every computer, encrypted before they leave
+- Linux: a bare-bones edition you install with one line
+- Smoother: the backgrounds move at thirty pictures a second, and screens, menus and tabs ease in
+
 ## 3.0.0
 
 - A new name, Nerdium, and a new look: element tiles in place of the telephone wire. The moving countries stay

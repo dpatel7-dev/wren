@@ -27,7 +27,7 @@ document.documentElement.classList.add('js');
 }
 
 // ── pictures ──
-const ALT = { 'tabs.png': 'Nerdium with a page open. Above it are two groups of tabs, each with a coloured name.', 'table.png': 'The Table: open tabs as element tiles. Two groups are columns, and the rest sit underneath.', 'menu.png': 'The menu: big buttons for a new tab, a private tab and the Table, then passwords, history and downloads, then zoom and tools.', 'side.png': 'Nerdium in the dark, with its tabs in a list down the left.', 'passwords.png': 'The passwords page: a list of sites and names, each password shown as dots.' };
+const ALT = { 'widgets.png': 'A start page with 2FA codes, a calendar and a calculator beside the search box, in front of a beach.', 'pixel.png': 'The start page with chunky pixel corners and letters, in front of a forest.', 'codes.png': 'The authenticator: four accounts as tiles, each with six digits and the seconds left.', 'tabs.png': 'Nerdium with a page open. Above it are two groups of tabs, each with a coloured name.', 'table.png': 'The Table: open tabs as element tiles. Two groups are columns, and the rest sit underneath.', 'menu.png': 'The menu: big buttons for a new tab, a private tab and the Table, then passwords, history and downloads, then zoom and tools.', 'side.png': 'Nerdium in the dark, with its tabs in a list down the left.', 'passwords.png': 'The passwords page: a list of sites and names, each password shown as dots.' };
 for (const b of $$('.shots button')) b.onclick = () => { for (const x of $$('.shots button')) x.setAttribute('aria-pressed', String(x === b)); const i = $('#shot'); i.src = b.dataset.pic; i.alt = ALT[b.dataset.pic]; };
 
 // ── Nert, standing (../ui/nert.js) ──
@@ -51,3 +51,6 @@ addEventListener('load', () => {
   paint(); let wait = 0, w = innerWidth; addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; clearTimeout(wait); wait = setTimeout(paint, 200); }); document.addEventListener('visibilitychange', go); new IntersectionObserver(l => { seen = l[0].isIntersecting; go(); }).observe(canvas);
   const more = $('.elsewhere'); more.hidden = false; more.onclick = () => { at = (at + 1) % worlds.length; paint(); };
 });
+
+// ── which version it is ── the number on the logo
+fetch('version.txt').then(r => r.ok ? r.text() : '').then(v => { if (/^\d+\.\d+\.\d+\s*$/.test(v)) for (const e of $$('.version')) e.textContent = v.trim(); }).catch(() => {});
