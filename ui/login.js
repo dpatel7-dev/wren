@@ -13,7 +13,10 @@ function who(pass) {
   return l.find(said) || l.find(like) || null;
 }
 const fresh = p => p.some(e => /new-password/.test(e.autocomplete || '')) || (p.length >= 2 && !p.some(e => /current-password/.test(e.autocomplete || ''))) || (p.length === 1 && /sign-?up|register|join|create/i.test(location.pathname + (p[0].form?.action || '') + (p[0].form?.id || '')));
-function look() { const p = secrets(); return { has: p.length > 0, fresh: p.length > 0 && fresh(p), name: !p.length && !!who(null), host: location.hostname }; }
+/** Where a page wants the six digits: one box, or a row of little ones. */
+function spot() { const l = all('input').filter(e => seen(e) && /^(text|tel|number|password|)$/.test(e.getAttribute('type') || '')), one = l.find(e => e.autocomplete === 'one-time-code' || /\b(otp|totp|mfa|2fa|two.?factor|one.?time|auth(entication|enticator)?.?code|verification.?code|security.?code|passcode)\b/i.test([e.name, e.id, e.placeholder, e.getAttribute('aria-label')].join(' ').replace(/[_-]/g, ' '))); if (one && !(one.maxLength === 1)) return [one]; const small = l.filter(e => e.maxLength === 1); return small.length >= 6 && small.length <= 8 ? small : null; }
+function code(digits) { const s = spot(); if (!s) return false; if (s.length === 1) put(s[0], digits); else s.forEach((e, i) => put(e, digits[i] || '')); return true; }
+function look() { const p = secrets(); return { code: !!spot(), has: p.length > 0, fresh: p.length > 0 && fresh(p), name: !p.length && !!who(null), host: location.hostname }; }
 function put(e, v) { e.focus(); e.value = v; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true, composed: true })); }
 /** Only on the site it was saved for, checked again here, right before it's typed. */
 function fill(host, user, pass) {

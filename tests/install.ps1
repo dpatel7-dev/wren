@@ -7,7 +7,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$((Get-ChildItem $old -
 $wren = Join-Path $env:LOCALAPPDATA 'Programs\wren\wren.exe'; $had = Test-Path $wren; Get-Process wren -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }; Start-Sleep -Seconds 4; [IO.File]::WriteAllText("$env:LOCALAPPDATA\wren\data\saved.json", '[{"u":"https://example.com/kept","t":"Kept","at":1}]')
 cmd /c $line; $dir = Join-Path $env:LOCALAPPDATA 'Programs\nerdium'; $exe = "$dir\nerdium.exe"; $bad = 0
 function Is([string]$what, $yes) { if ($yes) { Write-Host "  ok: $what" } else { Write-Host "  NOT SO: $what"; $script:bad++ } }
-$desk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'nerdium.lnk'; $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'nerdium.lnk'; $sh = New-Object -ComObject WScript.Shell
+$desk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Nerdium Lite.lnk'; $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Nerdium Lite.lnk'; $sh = New-Object -ComObject WScript.Shell
 function Goes([string]$l) { (Test-Path $l) -and $sh.CreateShortcut($l).TargetPath -eq $exe }
 Is 'it is installed' (Test-Path $exe); Is 'Wren was there before, and is gone now' ($had -and -not (Test-Path $wren)); Is 'a desktop shortcut that opens it' (Goes $desk); Is 'one in Start' (Goes $start)
 Is 'Windows knows it as a browser' ((Get-ItemProperty 'HKCU:\Software\RegisteredApplications').nerdium); Is 'it is in Installed apps' (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\nerdium')

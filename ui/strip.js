@@ -9,7 +9,7 @@ import { ui, menu, say, side, view } from './ui.js';
 import { later } from './jobs.js';
 import { tell } from './host.js';
 
-const E = $('#tabs'); let hold = null, naming = null, blank = () => {};
+const E = $('#tabs'), born = new Set(); let hold = null, naming = null, blank = () => {};
 export const onNew = f => { blank = f; };
 $('#totable').append(icon('table', 17)); $('#totable').onclick = () => view(ui.view === 'table' ? null : 'table');
 
@@ -49,9 +49,9 @@ const tripMenu = (trip, at) => menu(at, [
 
 function tag(t) {
   const name = t.title || (t.url ? pretty(t.url).host : t.private ? 'Private tab' : 'New tab'), asleep = t.url && !t.awake, here = t.id === T.now;
-  const e = h('div.tab' + (here ? ui.view ? '.here' : '.on' : '') + (asleep ? '.asleep' : '') + (t.loading ? '.load' : '') + (t.pinned ? '.pinned' : '') + (t.private ? '.private' : ''), { role: 'tab', tabIndex: -1, 'aria-selected': String(here), title: [name, t.url && pretty(t.url).host, asleep && 'Asleep: using no memory'].filter(Boolean).join('\n'), 'data-id': t.id },
+  const e = h('div.tab' + (here ? ui.view ? '.here' : '.on' : '') + (asleep ? '.asleep' : '') + (t.loading ? '.load' : '') + (t.pinned ? '.pinned' : '') + (t.private ? '.private' : '') + (born.has(t.id) ? '' : '.born'), { role: 'tab', tabIndex: -1, 'aria-selected': String(here), title: [name, t.url && pretty(t.url).host, asleep && 'Asleep: using no memory'].filter(Boolean).join('\n'), 'data-id': t.id },
     t.private ? icon('mask', 16) : t.url ? face(t, site(t.url)) : icon('home', 16), h('span', name), t.awake && (t.sound || t.muted) && h('button.s', { title: t.muted ? 'Turn its sound on' : 'Mute it', onclick: () => mute(t) }, icon(t.muted ? 'mute' : 'sound', 14)), !t.pinned && h('button.x', { title: 'Close (Ctrl W)', 'aria-label': 'Close ' + name, onclick: () => close(t.id) }, icon('stop', 14)));
-  e.onauxclick = ev => { if (ev.button === 1) close(t.id); }; e.oncontextmenu = ev => { ev.preventDefault(); ev.stopPropagation(); tabMenu(t, { x: ev.clientX, y: ev.clientY }); };
+  born.add(t.id); e.onauxclick = ev => { if (ev.button === 1) close(t.id); }; e.oncontextmenu = ev => { ev.preventDefault(); ev.stopPropagation(); tabMenu(t, { x: ev.clientX, y: ev.clientY }); };
   e.onpointerdown = ev => { if (ev.button || ev.target.closest('button')) return; hold = { t, x: ev.clientX, y: ev.clientY, on: false }; if (T.now !== t.id || ui.view) { ui.view = null; pick(t.id); } }; return e;
 }
 export const mute = t => { t.muted = !t.muted; if (t.awake) tell('tab.mute', { id: t.id, yes: t.muted }); ui.paint(); };

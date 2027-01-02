@@ -1,0 +1,33 @@
+# The Chromium edition: its tests on both systems, the Linux installer, the cloud, and the Windows .exe.
+name: chromium
+on: [push, pull_request, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+        working-directory: chromium
+      - run: ./tests/lite.ps1
+        shell: powershell
+      - run: ./tests/chromium.ps1
+        shell: powershell
+      - run: npm run exe
+        working-directory: chromium
+      - run: ./tests/setup.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with: { name: nerdium-windows, path: "chromium/dist/nerdium-setup.exe\nchromium/dist/latest.yml", compression-level: 0 }
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      - run: python3 tests/cloud.py
+      - run: cd chromium && npm install --no-audit --no-fund && sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - run: xvfb-run -a sh tests/chromium.sh

@@ -5,7 +5,8 @@ import { T, now } from './tabs.js';
 import { h, $, icon } from './icons.js';
 import * as bird from './nert.js';
 
-export const ui = { view: null, data: null, paint: () => {}, look: () => {}, act: (p, ms) => bird.act(p, ms), seat: () => {}, save };
+/** On its own Chromium, pages sit above this layer, so what has to stay up beside a page makes room for itself: see docked(). */
+export const ui = { layered: false, bare: false, view: null, data: null, paint: () => {}, look: () => {}, act: (p, ms) => bird.act(p, ms), seat: () => {}, save };
 /** Are the tabs down the side? Not in a window too narrow for it. */
 export const side = () => S.settings.place === 'side' && innerWidth > 720;
 export const SIDE = 224, bar = () => side() ? 46 : 88; // how wide the side is, and where the bar ends
@@ -17,13 +18,16 @@ export const covered = () => { const t = now(); return !!ui.view || !t || !t.url
 // The window has two layers, and this one is cut so the page shows through. Say which parts are really here.
 let asked = 0, last = '';
 export function shape() { if (!asked) asked = requestAnimationFrame(() => { asked = 0; fit(); }); }
+/** How much room the bubble and the find bar need, between the bar and the page. */
+function docked(cover) { document.body.classList.toggle('dock', ui.layered && !cover); if (!ui.layered || cover) return 0; return ['say', 'findbar'].reduce((a, id) => { const e = $('#' + id); e.style.setProperty('--at', a + 'px'); return a + (e.hidden ? 0 : e.offsetHeight); }, 0); }
 export function reshape() { last = ''; shape(); }
 function fit() {
   const cover = covered(), p = $('#panel');
-  const pops = cover ? [] : [...document.querySelectorAll('[data-pop]:not([hidden])')].map(e => {
+  const dock = docked(cover), top = bar() + dock; document.body.style.setProperty('--dock', dock + 'px');
+  const pops = cover ? [] : [...document.querySelectorAll('[data-pop]:not([hidden])')].filter(e => !ui.layered || !/^(say|findbar|hover)$/.test(e.id)).map(e => {
     const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 };
   });
-  const m = { cover, l: side() ? SIDE : 0, t: bar(), r: p.hidden ? 0 : p.offsetWidth, b: 0, pops }, s = JSON.stringify(m);
+  const m = { cover, l: side() ? SIDE : 0, t: top, r: p.hidden ? 0 : p.offsetWidth, b: 0, pops }, s = JSON.stringify(m);
   document.body.classList.toggle('see', !cover);
   if (s !== last) { last = s; tell('layout', m); }
 }
@@ -77,6 +81,7 @@ export function say(text, does = {}, ms = 6500) {
 }
 /** Keep the bubble by the bird: under the bar beside a page, over his head on the start page. */
 export function place() {
+  if (ui.layered && !covered()) { shape(); return; }
   const e = $('#say'); if (e.hidden) return; const d = bird.box(), w = e.offsetWidth, high = d.y < bar() || d.flying;
   e.style.left = Math.max(12, Math.min(innerWidth - w - 12, (d.flying ? innerWidth / 2 : d.cx) - w / 2)) + 'px'; e.style.top = (high ? bar() + 8 : d.y - e.offsetHeight - 12) + 'px';
 }

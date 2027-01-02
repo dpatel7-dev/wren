@@ -17,6 +17,7 @@ const fail = e => { if (!/cancel/i.test(e.message)) say(e.message.replace(/^\w/,
 // ── beside the address ──
 /** What's saved for the page you're on. */
 export const here = t => t?.logins || [];
+/** One thing the two editions don't share: Lite has no codes. */
 on('tab.login', m => { // there's a place to sign in on this page
   const t = T.list.find(x => x.id === m.id); if (!t) return; t.logins = m.users; t.signs = { fresh: m.fresh }; if (t.id === T.now) ui.paint(); if (t.id !== T.now || ui.view || t.offered === t.url) return;
   const like = lookalike(t.url, K.sites); if (like) { t.offered = t.url; bird.act('look', 4000); return say(like === 'letters' ? `Careful: this address uses letters from another alphabet, which is a way to fake a name.` : `Careful: this is ${site(t.url)}, not ${like}. Don’t type your password unless you’re sure.`, { 'Take me out of here': () => tell('tab.back', { id: t.id }), 'I’m sure': () => {} }, 0); }
@@ -47,7 +48,7 @@ function door() {
 // ── the page with all of them ──
 export function passwords() {
   if (K.state === 'locked') return door();
-  if (K.state === 'off') return h('div.sheet', h('h1', 'Passwords'), h('p.none', K.why || 'Passwords can’t be kept on this computer.'), K.broken && h('button.btn', { onclick: async () => { try { await ask('vault.fresh'); await refresh(); ui.paint(true); say('Started a new one. The old file is still there, set aside.'); } catch (e) { fail(e); } } }, 'Start a new one'));
+  if (K.state === 'off') return h('div.sheet', h('h1', 'Passwords'), h('p.none', K.why || 'Passwords can’t be kept on this computer.'), K.bare && lockRow(true), K.broken && h('button.btn', { onclick: async () => { try { await ask('vault.fresh'); await refresh(); ui.paint(true); say('Started a new one. The old file is still there, set aside.'); } catch (e) { fail(e); } } }, 'Start a new one'));
   const out = h('div'), q = h('input.filter', { type: 'text', placeholder: 'Find a site or a name', 'aria-label': 'Find a site or a name', spellcheck: false, oninput: () => draw() }), health = h('div'); let all = [];
   const draw = () => {
     const l = all.filter(x => !q.value.trim() || fits(q.value, { t: x.user + ' ' + x.site, u: 'https://' + x.site }));
@@ -73,8 +74,11 @@ export function passwords() {
   return h('div.sheet', h('div.headrow', h('h1', 'Passwords'), h('span', K.lock === 'password' && h('button.btn', { onclick: async () => { await ask('vault.lock'); await refresh(); ui.paint(true); } }, icon('lock', 16), 'Lock now'), h('button.btn.main', { onclick: () => edit() }, icon('plus', 16), 'Add one'))), form, health, q, out,
     h('h2', 'Look after them'),
     h('div.set', h('div', 'Check them for leaks', h('small', 'Asks haveibeenpwned.com whether any of them are in a known leak. It only sends the first five letters of a scrambled code for each, never a password or a site.')), h('button.btn', { onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Checking…'; try { const n = await ask('vault.leaks'); await load(); say(n ? `${count(n, 'password has', 'passwords have')} leaked somewhere. They’re marked.` : 'None of them are in a known leak.'); } catch (x) { fail(x); } b.disabled = false; b.textContent = 'Check now'; } }, 'Check now')),
+    lite(load),
     h('div.set', h('div', 'Bring them from another browser', h('small', 'In Chrome: Settings, Google Password Manager, Settings, Export passwords. In Edge: Settings, Passwords, the three dots, Export. Then choose the file it made.')), h('button.btn', { onclick: () => bring(load) }, 'Choose the file…')), lockRow());
 }
+/** If Lite is on this PC too, its passwords can come straight across. */
+function lite(then) { const e = h('div'); if (K.codes !== undefined) ask('vault.lite').then(yes => { if (yes) e.replaceChildren(h('div.set', h('div', 'Bring them from Nerdium Lite', h('small', 'It’s on this PC. Windows unlocks them for you, and Lite keeps its own.')), h('button.btn.main', { onclick: async () => { try { const n = await ask('vault.lite', { go: true }); await refresh(); then(); say(n ? `Brought ${count(n, 'password')} from Lite.` : 'They’re all here already.'); } catch (x) { fail(x); } } }, 'Bring them'))); }).catch(() => {}); return e; }
 /** After bringing them over, the file they came in is the only place they're readable. Offer to be rid of it. */
 export async function bring(done = () => {}) {
   try {
@@ -82,9 +86,10 @@ export async function bring(done = () => {}) {
     say(`Brought ${count(r.added, 'password')}${r.same ? ` (${r.same} I had already)` : ''}. The file “${r.name}” still has them where anyone can read them.`, { 'Delete that file': async () => { await ask('vault.shred'); say('Deleted for good.'); }, 'Keep it': () => {} }, 0);
   } catch (e) { fail(e); }
 }
-export function lockRow() {
-  if (K.state !== 'open') return null; const e = h('div'), on_ = K.lock === 'password';
+export function lockRow(first) {
+  if (K.state !== 'open' && !first) return null; const e = h('div'), on_ = K.lock === 'password';
   const show = () => { const a = h('input', { type: 'password', placeholder: 'A main password (10 letters or more)', 'aria-label': 'Main password', autocomplete: 'off' }), b = h('input', { type: 'password', placeholder: 'The same again', 'aria-label': 'The same again', autocomplete: 'off' }), no = h('p.bad');
     e.replaceChildren(h('div.addlogin', a, b, h('button.btn.main', { onclick: async () => { if (a.value.length < 10) { no.textContent = 'At least ten letters. A few words in a row works well.'; return; } if (a.value !== b.value) { no.textContent = 'Those two aren’t the same.'; return; } try { await ask('vault.password', { pass: a.value }); a.value = b.value = ''; await refresh(); ui.paint(true); say('Done. I’ll ask for it once each time Nerdium opens. If you forget it, the passwords are gone for good.', {}, 12000); } catch (x) { fail(x); } } }, 'Set it'), h('button.btn', { onclick: () => e.replaceChildren() }, 'Cancel')), no); a.focus(); };
+  if (first) { setTimeout(show); return e; }
   return h('div', h('div.set', h('div', 'A main password', h('small', on_ ? 'On. They’re locked with a password only you know.' : `They’re encrypted for your ${K.os || 'Windows'} account, so another person’s account can’t open them. Programs you run yourself could. A main password keeps those out too.`)), on_ ? h('button.btn', { onclick: async () => { try { await ask('vault.password', { pass: '' }); await refresh(); ui.paint(true); } catch (x) { fail(x); } } }, 'Turn it off') : h('button.btn', { onclick: show }, 'Set one')), e);
 }

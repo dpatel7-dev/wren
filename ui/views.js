@@ -9,6 +9,9 @@ import { ui, view, say, menu } from './ui.js';
 import { guard, quiet, voices, job } from './jobs.js';
 import { country, paintSky, nextWorld, worldNow, WORLDS, day as dayNumber } from './sky.js';
 import { symbol, hue, today } from './elements.js';
+import { home, isEditing, customise, pieces, workbench, tileMenu, form, logos } from './home.js';
+import { logo } from './logo.js';
+import { C } from './cloud.js';
 import { K, refresh, lockRow } from './keys.js';
 import { LEVELS, level, setLevel, tellSafety, MAY } from './guard.js';
 import { putDown } from './strip.js';
@@ -35,36 +38,41 @@ function askBar(t, priv, going) {
   const turn = v => { ai = v; who.replaceChildren((ai ? ASKERS[S.settings.ai] || ASKERS.google : ENGINES[S.settings.engine] || ENGINES.google)[0], icon('dn', 12)); swap_.setAttribute('aria-pressed', String(ai)); input.placeholder = priv ? 'Nothing from this tab is written down' : ai ? 'Ask it like you’d ask a person' : 'Search, type an address, or try 2^10'; if (input.value) b.think(); input.focus(); };
   const e = h('div.askbar', h('div.field', who, input, swap_, go_), hits); setTimeout(() => input.isConnected && turn(false)); return e;
 }
-/** Somewhere you go a lot, as an element. */
-const placeTile = (x, i) => { const f = family(x.u), name = x.t || site(x.u); return h('button.tile', { title: `${name}\n${site(x.u)}`, style: `--g:var(--c${hue(f)})`, onclick: e => visit(x.u, e), onauxclick: e => visit(x.u, e) }, h('i', i + 1), x.i ? face({ icon: x.i }) : pic(x.u), h('b', symbol(f)), h('span', name)); };
-let noting = false;
+/** Somewhere you go a lot, as an element, an icon, or a line. */
+const placeTile = (x, i) => { const f = family(x.u), name = x.t || site(x.u), e = h('button.tile', { title: `${name}\n${site(x.u)}`, style: `--g:var(--c${x.c ?? hue(f)})`, onclick: e => isEditing() ? tileMenu(x, { x: e.clientX, y: e.clientY }) : visit(x.u, e), onauxclick: e => { if (e.button === 1) visit(x.u, e); }, oncontextmenu: ev => { ev.preventDefault(); ev.stopPropagation(); tileMenu(x, { x: ev.clientX, y: ev.clientY }); } }, h('i', i + 1), x.i ? face({ icon: x.i }) : pic(x.u), h('b', x.s || symbol(f)), h('span', name)); return e; };
+function places() {
+  const at = home(), l = [...S.saved.slice().reverse(), ...often().filter(x => !(S.settings.unshown || []).includes(x.t))].slice(0, at.many); if (!l.length && !isEditing()) return null;
+  return h('div.places.as-' + at.tiles, l.map(placeTile), h('button.tile.add', { title: 'Add a page', 'aria-label': 'Add a page', onclick: () => form() }, icon('plus', 22)));
+}
 /** What's under way: trips on the wire, trips you set down, and pages on their way back. */
 function board() {
   const row = (name, note, pics, f, more) => h('div.trip-row', { role: 'button', tabIndex: 0, onclick: f, onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) f(e); } }, h('div', h('b', name), h('small', note)), h('span.pics', pics), more), faces = l => { const seen = new Set(); return l.filter(x => !seen.has(site(x.url)) && seen.add(site(x.url))).slice(0, 4).map(x => face(x, site(x.url))); };
   const live = onWire().slice(0, 3), kept = S.trips.slice(0, 4), due = S.away.slice().sort((a, b) => a.back - b.back).slice(0, 2), stop = f => e => { e.stopPropagation(); f(); };
-  if (!live.length && !kept.length && !due.length && !S.settings.note && !noting) return null; noting = false;
+  if (!live.length && !kept.length && !due.length) return null;
   const when = at => new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-  const note = h('textarea.note-to-self', { placeholder: 'Leave yourself a note', 'aria-label': 'A note to yourself', rows: 1, spellcheck: false, value: S.settings.note, oninput: () => { S.settings.note = note.value; save('settings'); fit(); } }), fit = () => { note.style.height = '0'; note.style.height = Math.min(120, note.scrollHeight) + 'px'; }; setTimeout(fit);
   return h('section.board', { 'aria-label': 'What’s under way' },
     live.length > 0 && [h('h2', 'Open groups'), live.map(s => row(s.name, count(s.n, 'tab'), faces(s.tabs), () => { ui.view = null; pick(s.tabs.reduce((a, b) => a.at > b.at ? a : b).id); }, h('button.ib', { title: 'Put it away for later', 'aria-label': 'Put it away for later', onclick: stop(() => putDown(s.trip)) }, icon('book', 16))))],
     kept.length > 0 && [h('h2', 'Put away'), kept.map(p => row(p.name, `${count(p.list.length, 'page')}, ${ago(p.at)}`, faces(p.list), () => { pickUp(p); bird.act('happy', 1000); }, h('button.ib', { title: 'Let it go', 'aria-label': 'Let it go', onclick: stop(() => { const i = S.trips.indexOf(p); S.trips.splice(i, 1); save('trips'); ui.paint(true); say(`Let go of “${p.name}”.`, { Undo: () => { S.trips.splice(i, 0, p); save('trips'); ui.paint(true); } }); }) }, icon('stop', 16))))],
-    due.length > 0 && [h('h2', 'Coming back'), due.map(b => row(b.t, when(b.back), face({ icon: b.i }, site(b.u)), () => { S.away = S.away.filter(x => x !== b); save('away'); visit(b.u); }))],
-    note);
+    due.length > 0 && [h('h2', 'Coming back'), due.map(b => row(b.t, when(b.back), face({ icon: b.i }, site(b.u)), () => { S.away = S.away.filter(x => x !== b); save('away'); visit(b.u); }))]);
+}
+function note() {
+  const note = h('textarea.note-to-self', { placeholder: 'Leave yourself a note', 'aria-label': 'A note to yourself', rows: 1, spellcheck: false, value: S.settings.note, oninput: () => { S.settings.note = note.value; save('settings'); fit(); } }), fit = () => { note.style.height = '0'; note.style.height = Math.min(120, note.scrollHeight) + 'px'; }; setTimeout(fit);
+  return h('section.widget', h('h2', 'Note'), note);
 }
 export function start(t) {
-  const priv = !!t?.private, going = t?.loading && t.url ? pretty(t.url) : null, d = new Date(), last = [...history.values()].at(-1)?.t;
-  const [hello, fact] = priv ? ['Just between us.', 'This tab leaves no history, and forgets you when it closes.'] : remark({ d, name: S.settings.name, trips: onWire(), away: S.away, last });
-  const favs = [...S.saved.slice(-8).reverse(), ...often()].slice(0, 8), side = priv ? null : board(), el = today(dayNumber());
-  const swap = () => { const v = $('input.ask').value; cool(t); t.private = !t.private; ui.paint(true); const i = $('input.ask'); i.value = v; i.focus(); };
-  const time = h('time', clock(d)), e = h('div.start' + (priv ? '.privy' : ''), country(priv), h('div.front' + (side ? '' : '.solo'),
-    h('div.lead', h('div.when', time, h('span', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))), h('p.hello', h('b', hello), ' ', fact), askBar(t, priv, going),
-      !priv && favs.length > 0 && h('div.places', favs.map(placeTile))),
-    side), h('div.corner',
-    !priv && h('button.element', { title: `Today’s element: ${el.n}`, onclick: () => visit(`https://en.wikipedia.org/wiki/${el.n === 'Mercury' ? 'Mercury_(element)' : el.n}`) }, h('span.sym', h('i', el.z), el.s), h('span', h('b', el.n), el.fact)), h('span'),
-    h('button', { 'aria-pressed': String(priv), title: priv ? 'Back to an ordinary tab' : 'No history, and it forgets you when it closes', onclick: swap }, icon('mask', 15), priv ? 'Private' : 'Go private'),
-    !priv && !side && h('button', { onclick: () => { noting = true; ui.paint(true); $('.note-to-self')?.focus(); } }, icon('pen', 15), 'Note'), !priv && h('button.world', { title: 'Somewhere else', onclick: () => { nextWorld(); ui.paint(true); } }, icon('reload', 15), WORLDS[worldNow()])));
+  const priv = !!t?.private, going = t?.loading && t.url ? pretty(t.url) : null, d = new Date(), last = [...history.values()].at(-1)?.t, at = home(), edit = isEditing() && !priv;
+  const swap = () => { const v = $('input.ask')?.value || ''; cool(t); t.private = !t.private; ui.paint(true); const i = $('input.ask'); if (i) { i.value = v; i.focus(); } };
+  const time = h('time', clock(d)), own = {
+    clock: () => h('div.when', time, h('span', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))), search: () => askBar(t, priv, going), places, groups: board, note,
+    hello: () => { const [a, b] = priv ? ['Just between us.', 'This tab leaves no history, and forgets you when it closes.'] : remark({ d, name: S.settings.name, trips: onWire(), away: S.away, last }); return h('p.hello', h('b', a), ' ', b); } };
+  const { main, side } = priv || ui.bare ? { main: [own.clock(), own.hello(), own.search(), !priv && places()].filter(Boolean), side: [] } : pieces(own), el = today(dayNumber()), has = k => at.corner.includes(k) || k === 'private' && priv;
+  const e = h('div.start' + (priv ? '.privy' : '') + (edit ? '.editing' : ''), country(priv), h('div.front.at-' + at.wide + (side.length ? '' : '.solo'), h('div.lead', main), side.length > 0 && h('div.aside', side)), edit && workbench(), !edit && h('div.corner',
+    !priv && !ui.bare && has('element') && h('button.element', { title: `Today’s element: ${el.n}`, onclick: () => visit(`https://en.wikipedia.org/wiki/${el.n === 'Mercury' ? 'Mercury_(element)' : el.n}`) }, h('span.sym', h('i', el.z), el.s), h('span', h('b', el.n), el.fact)), h('span'),
+    has('private') && h('button', { 'aria-pressed': String(priv), title: priv ? 'Back to an ordinary tab' : 'No history, and it forgets you when it closes', onclick: swap }, icon('mask', 15), priv ? 'Private' : 'Go private'),
+    !priv && !ui.bare && has('world') && h('button.world', { title: 'Somewhere else', onclick: () => { nextWorld(); ui.paint(true); } }, icon('reload', 15), WORLDS[worldNow()] || 'Background'), !priv && !ui.bare && h('button.tune', { onclick: () => customise(true) }, icon('tune', 15), 'Customise')));
   const tick = setInterval(() => { if (!e.isConnected) return clearInterval(tick); const n = clock(new Date()); if (time.textContent !== n) { time.textContent = n; if (paintSky()) ui.paint(true); } }, 5000); return e;
 }
+ui.visit = visit;
 
 // ── settings that more than one place shows ──
 const PLUMAGE = [['blue', '#234f8f', 'Cobalt'], ['teal', '#0f7a74', 'Copper'], ['pink', '#c2386a', 'Lithium'], ['mustard', '#a8740a', 'Sulfur'], ['violet', '#6a49c4', 'Potassium'], ['ink', '#39434d', 'Carbon']];
@@ -130,10 +138,11 @@ export function settings(info, data) {
   const places = () => tell('dl.set', { ask: s.askWhere, folder: s.folder }), others = h('div.btns'); ask('others').then(l => others.replaceChildren(...(l.length ? l.map(b => h('button.btn', { onclick: () => bring(b) }, b)) : ['None found'])));
   const perms = Object.entries(S.perms).flatMap(([host, m]) => Object.entries(m).map(([k, v]) => [host, k, v])), win = info.os === 'windows', safe = (k, name, hint, off) => line(name, hint, flip(s[k], v => { set(k, v); tellSafety(true); ui.paint(true); }, name));
   const parts = [
-    ['you', 'You and Nert', [line('Your name', 'Only used to say hello.', nameBox()), line('Colour', 'For Nert, and everything else.', plumage()), line('Light or dark', null, pick('look', 'Light or dark', LOOKS, () => ui.look())), line('Behind the start page', 'It goes dark when it does where you are.', pick('world', 'Behind the start page', [['daily', 'A different one each day'], ...Object.entries(WORLDS)])), line('Let things move', 'The country, and Nert. Windows and Linux can have movement switched off for everything.', pick('move', 'Let things move', [['auto', 'Same as the computer'], ['always', 'Always'], ['never', 'Never']])), line('Go through the setup again', null, h('button.btn', { onclick: () => view('setup') }, 'Start it'))]],
+    ['you', 'You and Nert', [line('Your name', 'Only used to say hello.', nameBox()), line('Colour', 'For Nert, and everything else.', plumage()), line('Light or dark', null, pick('look', 'Light or dark', LOOKS, () => ui.look())), line('The start page', 'Move things, take them off, add widgets, and change how it looks.', h('button.btn', { onclick: () => customise(true) }, 'Customise')), line('Logo', 'The number on it is the version you have.', logos()), line('Edges', 'Pixel gives everything chunky corners and letters.', pick('edges', 'Edges', [['smooth', 'Smooth'], ['pixel', 'Pixel']], () => ui.look())), line('Behind the start page', 'It goes dark when it does where you are.', pick('world', 'Behind the start page', [['daily', 'A different one each day'], ...Object.entries(WORLDS), ['plain', 'A plain colour']])), line('Let things move', 'The country, and Nert. Windows and Linux can have movement switched off for everything.', pick('move', 'Let things move', [['auto', 'Same as the computer'], ['always', 'Always'], ['never', 'Never']])), line('Go through the setup again', null, h('button.btn', { onclick: () => view('setup') }, 'Start it'))]],
     ['search', 'Looking things up', [line('Search with', null, pick('engine', 'Search with', Object.entries(ENGINES).map(([k, [n]]) => [k, n]))), line('Ask an AI with', 'Nerdium opens their page with your question in it. What they do with it is up to them.', pick('ai', 'Ask an AI with', Object.entries(ASKERS).map(([k, [n]]) => [k, n])))]],
     ['tabs', 'Tabs', [line('Where they go', null, pick('place', 'Where the tabs go', [['top', 'Along the top'], ['side', 'Down the side']], () => ui.paint())), line('When Nerdium opens', null, pick('start', 'When Nerdium opens', [['last', 'Carry on where I was'], ['fresh', 'Start fresh, keep pinned tabs']])), line('Let tabs sleep after', 'A sleeping tab uses no memory, and wakes where you left it. Tabs that are playing, private, or half filled in stay awake.', pick('nap', 'Let tabs sleep after', [[5, '5 minutes'], [15, '15 minutes'], [60, 'An hour'], [240, '4 hours'], [0, 'Never']])), line('Your usual browser', 'So links in other apps open here.', h('button.btn', { onclick: () => tell('default') }, 'Make it Nerdium')), line('Bring your saved pages from', null, others)]],
     ['accounts', 'Accounts', [line('Google and GitHub', 'Sign in once here, and use them to get into other sites.', h('button.btn', { onclick: () => view('accounts') }, 'Open')), line('Offer to use them', 'When a page has a “Sign in with Google” or GitHub button, Nert offers to press it.', flip(s.doors, v => set('doors', v), 'Offer to use them'))]],
+    info.edition === 'chromium' && ['cloud', 'Cloud', [line('Nerdium Cloud', C.token ? `Signed in as ${C.user}.` : 'Your settings and saved pages on every computer, encrypted.', h('button.btn', { onclick: () => view('cloud') }, 'Open'))]],
     ['passwords', 'Passwords', K.state === 'off' ? [line('Not here', K.why || 'Passwords can’t be kept on this computer.', K.broken && h('button.btn', { onclick: () => view('passwords') }, 'Open'))] : [line('Offer to remember passwords', null, flip(s.keep, v => { set('keep', v); tellSafety(); }, 'Offer to remember passwords')), line('Fill them in without asking', 'Only where there’s one saved, and only on the very site it was saved for. Asking first is safer.', flip(s.fill, v => set('fill', v), 'Fill them in without asking')), lockRow(), line('All of them', K.count ? count(K.count, 'password') : null, h('button.btn', { onclick: () => view('passwords') }, 'Open'))]],
     ['safety', 'Safety', [h('div.set.tall', levels(() => ui.paint(true))), safe('https', 'Always use private connections', 'If a site only has the old, open kind, I’ll ask before going in.'), win && safe('smart', 'Warn about dangerous sites and downloads', 'Microsoft Defender SmartScreen checks addresses against its list of fakes.'), safe('guard', 'Keep ads and trackers out', s.allow.length ? 'Letting everything through on ' + s.allow.join(', ') + '.' : 'If a site doesn’t work with this on, click the padlock there to let it through.'), s.allow.length > 0 && line('Sites let through', s.allow.join(', '), h('button.btn', { onclick: () => { set('allow', []); tell('guard', guard()); ui.paint(true); } }, 'Guard them too')),
       win && line('Sites that follow you', 'The engine’s own blocking, on top of mine.', pick('track', 'Sites that follow you', [['basic', 'Block the worst'], ['balanced', 'Block most'], ['strict', 'Block nearly all']], () => tellSafety(true))),
@@ -142,9 +151,14 @@ export function settings(info, data) {
       line('Remember the words on pages', 'Find a page by anything it said. Kept on this computer and never sent anywhere. Pages with a password box, mail and banks are left out.', flip(s.remember, v => set('remember', v), 'Remember the words on pages')), wiper()]],
     ['downloads', 'Downloads', [line('Put them in', s.folder || 'Your Downloads folder', s.folder && h('button.btn', { onclick: () => { set('folder', ''); places(); ui.paint(true); } }, 'Use Downloads'), h('button.btn', { onclick: async () => { const f = await ask('dl.pick'); if (f) { set('folder', f); places(); ui.paint(true); } } }, 'Choose…')), line('Ask me each time', null, flip(s.askWhere, v => { set('askWhere', v); places(); }, 'Ask me each time'))]],
     ['keys', 'Shortcuts', [h('div.keysgrid', KEYS.map(([k, n]) => [h('kbd', k), h('span', n)]))]],
-    ['about', 'About', [h('p', `Nerdium ${info.version}, showing pages with ${win ? 'Microsoft WebView2' : 'WebKitGTK'} ${info.engine}. Everything it keeps is in plain files on this computer${K.state === 'off' && !win ? '' : ', except your passwords, which are encrypted'}.`)]],
-  ];
+    ['about', 'About', [h('div.about', logo(72), h('div', h('b', `Nerdium ${info.version}`), h('small', info.edition === 'chromium' ? `On its own Chromium, ${info.engine}` : 'Lite, on the engine your computer has'))), info.edition === 'chromium' && updater(), h('p', `Nerdium ${info.version}, showing pages with ${info.edition === 'chromium' ? 'Chromium' : win ? 'Microsoft WebView2' : 'WebKitGTK'} ${info.engine}. Everything it keeps is in plain files on this computer${K.state === 'off' && !win ? '' : ', except your passwords, which are encrypted'}.`)]],
+  ].filter(Boolean);
   const e = h('div.settings', h('nav', { 'aria-label': 'Settings' }, h('h1', 'Settings'), parts.map(([id, n]) => h('button', { onclick: () => e.querySelector('#set-' + id).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, n))), h('div.sheet', parts.map(([id, n, c]) => h('section', { id: 'set-' + id }, h('h2', n), c)))); if (data?.at) setTimeout(() => e.querySelector('#set-' + data.at)?.scrollIntoView()); return e;
+}
+/** Is there a newer one? It looks by itself every few hours; this is for when you can't wait. */
+function updater() {
+  const text = h('small', 'It looks for new versions by itself.'), b = h('button.btn', { onclick: async () => { b.disabled = true; text.textContent = 'Looking…'; try { const r = await ask('update.look'); text.textContent = !r?.newer ? 'You have the newest one.' : r.how === 'self' ? `${r.next} is on its way. I’ll say when it’s ready.` : `${r.next} is out. Close Nerdium and type: nerdium --update`; } catch { text.textContent = 'I couldn’t look just now. Try again in a while.'; } b.disabled = false; } }, 'Look now');
+  return h('div.set', h('div', 'Updates', text), b);
 }
 function wiper() {
 

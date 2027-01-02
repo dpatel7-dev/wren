@@ -1,0 +1,28 @@
+// The logo: an element tile with Nerdium's version where the atomic number goes. It comes in a few cuts, in your colour, and
+// it's drawn here so the window and the taskbar can wear the same one.
+import { S } from './store.js';
+
+export const LOGOS = { tile: 'Tile', pixel: 'Pixel tile', ore: 'Ore block', gem: 'Gem', nert: 'Nert', flat: 'Letters' };
+let version = '0'; export const setVersion = v => { version = v; };
+const N = ['1..1', '11.1', '1.11', '1..1', '1..1', '1..1'], R = ['....', '....', '1.11', '11..', '1...', '1...'];
+const SMALL = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'], 6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], '.': ['0', '0', '0', '0', '1'] };
+const FACE = ['....######....', '...########...', '..##########..', '..#ooooo####..', '.ooowwwo#####.', '.##owkwo######', '..#owwwo####>>', '..#ooooo####>.', '..##########..', '...########...', '....--------..', '...---------..'];
+const mix = (a, b, t) => { const p = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const COLOUR = { blue: '#2b61b5', teal: '#0f857e', pink: '#c9407a', mustard: '#b9800f', violet: '#7350d2', ink: '#45525f' };
+
+/** Draw it, s dots across. */
+export function draw(s = 64, cut = S.settings.logo, colour = COLOUR[S.settings.feathers] || COLOUR.blue) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), dark = mix(colour, '#05101e', .55), deep = mix(colour, '#05101e', .3), lite = mix(colour, '#ffffff', .38), text = (t, x, y, f, a = 'left') => { g.font = f; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+  const pixels = (n, f) => { c.width = c.height = n; f((x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); }); const o = document.createElement('canvas'); o.width = o.height = s; const q = o.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(c, 0, 0, s, s); return o; };
+  const stamp = (dot, rows, x, y, col, k = 1) => rows.forEach((r, j) => [...r].forEach((v, i) => v === '1' && dot(x + i * k, y + j * k, col, k, k))), number = (dot, x, y, col) => { for (const d of version.slice(0, 6)) { const r = SMALL[d]; if (!r) continue; stamp(dot, r, x, y, col); x += r[0].length + 1; } };
+  const frame = (dot, n) => { dot(1, 0, dark, n - 2); dot(1, n - 1, dark, n - 2); dot(0, 1, dark, 1, n - 2); dot(n - 1, 1, dark, 1, n - 2); dot(1, 1, colour, n - 2, n - 2); dot(1, 1, lite, n - 2); dot(1, 1, lite, 1, n - 2); dot(2, n - 2, deep, n - 3); dot(n - 2, 2, deep, 1, n - 3); };
+  if (cut === 'pixel') return pixels(32, dot => { frame(dot, 32); number(dot, 4, 4, '#dfe9f7'); stamp(dot, N, 5, 13, dark, 2.0); stamp(dot, N, 5, 12, '#fff', 2); stamp(dot, R, 16, 13, dark, 2); stamp(dot, R, 16, 12, '#fff', 2); });
+  if (cut === 'ore') return pixels(32, dot => { const rock = ['#5b6168', '#686f77', '#4d5359', '#747c85']; let r = 9; const any = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; for (let y = 0; y < 32; y += 2) for (let x = 0; x < 32; x += 2) dot(x, y, rock[any() * 4 | 0], 2, 2); dot(0, 0, '#2c3137', 32); dot(0, 31, '#2c3137', 32); dot(0, 0, '#2c3137', 1, 32); dot(31, 0, '#2c3137', 1, 32); for (const [x, y] of [[4, 13], [21, 4], [24, 20], [7, 23], [14, 26], [26, 12]]) { dot(x - 1, y, dark, 6, 4); dot(x, y - 1, dark, 4, 6); dot(x, y, colour, 4, 4); dot(x, y, lite, 2, 1); dot(x, y, lite, 1, 2); dot(x + 3, y + 3, deep); } dot(9, 9, '#22272c', 15, 14); dot(8, 10, '#22272c', 17, 12); stamp(dot, N, 10, 12, lite, 1.5); stamp(dot, R, 18, 12, lite, 1.5); number(dot, 3, 3, '#e8edf2'); });
+  if (cut === 'gem') return pixels(24, dot => { const rows = [[8, 8], [6, 12], [4, 16], [2, 20], [1, 22], [1, 22], [2, 20], [3, 18], [4, 16], [5, 14], [6, 12], [7, 10], [8, 8], [9, 6], [10, 4], [11, 2]]; rows.forEach(([x, w], j) => { const y = j + 4; dot(x - 1, y, dark, w + 2); dot(x, y, colour, w); dot(x, y, lite, Math.max(1, w * .3 | 0)); dot(x + w - Math.max(1, w * .3 | 0), y, deep, Math.max(1, w * .3 | 0)); }); dot(8, 3, dark, 8); dot(3, 8, mix(colour, '#05101e', .15), 18); dot(7, 5, '#fff', 3); dot(6, 6, '#fff', 2); dot(11, 20, dark, 2); });
+  if (cut === 'nert') return pixels(16, dot => { dot(0, 0, lite, 16, 16); dot(0, 0, mix(lite, '#ffffff', .3), 16, 8); FACE.forEach((r, y) => [...r].forEach((v, x) => { const col = { '#': colour, o: '#0b1523', w: '#ffffff', k: '#0b1523', '>': '#e9a23b', '-': mix(colour, '#ffffff', .68) }[v]; if (col) dot(x + 1, y + 4, col); })); });
+  c.width = c.height = s; const r = s * .2; if (cut === 'flat') { g.fillStyle = colour; text('Nr', s / 2, s * .54, `800 ${s * .72}px "Segoe UI", system-ui, sans-serif`, 'center'); return c; }
+  g.fillStyle = colour; g.beginPath(); g.roundRect(0, 0, s, s, r); g.fill(); g.fillStyle = '#fff'; if (s < 60) { text('Nr', s / 2, s * .54, `750 ${s * .6}px "Segoe UI", system-ui, sans-serif`, 'center'); return c; }
+  text('Nr', s / 2, s * .62, `700 ${s * .5}px "Segoe UI", system-ui, sans-serif`, 'center'); g.globalAlpha = .82; text(version, s * .12, s * .19, `600 ${s * .15}px "Cascadia Mono", Consolas, monospace`); return c;
+}
+/** As a picture for the page. */
+export const logo = (size, cut) => { const c = draw(size * 2, cut); c.style.cssText = `width:${size}px;height:${size}px;${/tile|flat/.test(cut || S.settings.logo) ? '' : 'image-rendering:pixelated;'}`; c.className = 'logo'; c.setAttribute('aria-hidden', 'true'); return c; };

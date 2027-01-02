@@ -27,7 +27,7 @@ namespace nerdium
         static bool Plain { get { return Environment.GetEnvironmentVariable("NERDIUM_PLAIN") == "1"; } }
 
         /// <summary>Is there a desktop shortcut, a taskbar pin, and are we the usual browser? A "don't know" counts as no.</summary>
-        public static Map Look() { return new Map { { "os", "windows" }, { "desktop", Ours(Path.Combine(desk, "Nerdium.lnk")) }, { "taskbar", Pinned() }, { "usual", Usual() } }; }
+        public static Map Look() { return new Map { { "os", "windows" }, { "desktop", Ours(Path.Combine(desk, "Nerdium Lite.lnk")) }, { "taskbar", Pinned() }, { "usual", Usual() } }; }
         static bool Pinned() { try { foreach (var f in Directory.GetFiles(pins, "*.lnk")) if (Ours(f)) return true; } catch { } return false; }
         static bool Usual()
         {
@@ -35,7 +35,7 @@ namespace nerdium
             catch { return false; }
         }
 
-        public static void Desktop() { if (!Plain) Link(Path.Combine(desk, "Nerdium.lnk"), Exe); }
+        public static void Desktop() { if (!Plain) Link(Path.Combine(desk, "Nerdium Lite.lnk"), Exe); }
 
         /// <summary>For the installers: "--setup start,desktop" (either, both or neither), and "--unsetup". 0 is good, 1 is not.</summary>
         public static int Setup(string[] args)
@@ -47,8 +47,9 @@ namespace nerdium
                 else
                 {
                     var want = args.Length > 1 ? args[1].Split(',') : new string[0];
+                    foreach (var d in new[] { start, desk }) { var was = Path.Combine(d, "Nerdium.lnk"); if (Ours(was)) File.Delete(was); } // it was plain "Nerdium" before the bigger one took that name
                     Register(); // first, so a shortcut that can't be made doesn't leave Windows without a way to uninstall
-                    if (Array.IndexOf(want, "start") >= 0) Link(Path.Combine(start, "Nerdium.lnk"), Exe);
+                    if (Array.IndexOf(want, "start") >= 0) Link(Path.Combine(start, "Nerdium Lite.lnk"), Exe);
                     if (Array.IndexOf(want, "desktop") >= 0) Desktop();
                 }
                 SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); return 0; // so new icons show up straight away
@@ -63,19 +64,19 @@ namespace nerdium
             string exe = Exe, dir = Files.App.TrimEnd('\\'), icon = exe + ",0", ver = Path.Combine(dir, "VERSION");
             // so Settings, Default apps can offer it
             Put(Page, "", "Web page", "FriendlyTypeName", "Web page"); Put(Page + @"\DefaultIcon", "", icon); Put(Page + @"\shell\open\command", "", "\"" + exe + "\" \"%1\"");
-            Put(Client, "", "Nerdium"); Put(Client + @"\DefaultIcon", "", icon); Put(Client + @"\shell\open\command", "", "\"" + exe + "\"");
-            Put(Client + @"\Capabilities", "ApplicationName", "Nerdium", "ApplicationDescription", About, "ApplicationIcon", icon);
+            Put(Client, "", "Nerdium Lite"); Put(Client + @"\DefaultIcon", "", icon); Put(Client + @"\shell\open\command", "", "\"" + exe + "\"");
+            Put(Client + @"\Capabilities", "ApplicationName", "Nerdium Lite", "ApplicationDescription", About, "ApplicationIcon", icon);
             Put(Client + @"\Capabilities\URLAssociations", "http", "nerdiumPage", "https", "nerdiumPage"); Put(Client + @"\Capabilities\FileAssociations", ".htm", "nerdiumPage", ".html", "nerdiumPage", ".pdf", "nerdiumPage");
             Put("RegisteredApplications", "nerdium", @"Software\" + Client + @"\Capabilities");
             // so Settings, Installed apps can remove it
             long size = 0; foreach (var f in new DirectoryInfo(dir).GetFiles("*", SearchOption.AllDirectories)) size += f.Length;
-            Put(Entry, "DisplayName", "Nerdium", "DisplayVersion", File.Exists(ver) ? File.ReadAllText(ver).Trim() : "", "Publisher", "dpatel7-dev", "DisplayIcon", icon, "InstallLocation", dir,
+            Put(Entry, "DisplayName", "Nerdium Lite", "DisplayVersion", File.Exists(ver) ? File.ReadAllText(ver).Trim() : "", "Publisher", "dpatel7-dev", "DisplayIcon", icon, "InstallLocation", dir,
                 "UninstallString", "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + dir + "\\uninstall.ps1\" -Window", "NoModify", 1, "NoRepair", 1, "EstimatedSize", (int)(size / 1024));
         }
         /// <summary>Takes back what Setup did. If another copy of Nerdium has put itself there since, that one is left alone.</summary>
         static void Remove()
         {
-            foreach (var d in new[] { start, desk }) { var f = Path.Combine(d, "Nerdium.lnk"); if (Ours(f)) File.Delete(f); }
+            foreach (var d in new[] { start, desk }) { var f = Path.Combine(d, "Nerdium Lite.lnk"); if (Ours(f)) File.Delete(f); }
             using (var k = Registry.CurrentUser.OpenSubKey(@"Software\" + Page + @"\shell\open\command")) if (k != null && ("" + k.GetValue("")).IndexOf("\"" + Exe + "\"", StringComparison.OrdinalIgnoreCase) < 0) return;
             foreach (var key in new[] { Page, Client, Entry }) Registry.CurrentUser.DeleteSubKeyTree(@"Software\" + key, false);
             using (var k = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", true)) if (k != null) k.DeleteValue("nerdium", false);

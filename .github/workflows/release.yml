@@ -5,15 +5,17 @@ permissions: { contents: write }
 jobs:
   setup:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: ./setup/build.ps1
-        shell: powershell
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && npm run exe
+        working-directory: chromium
       - run: |
           gh release view $env:GITHUB_REF_NAME 2>$null
           if ($LASTEXITCODE) { gh release create $env:GITHUB_REF_NAME --title "Nerdium $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md }
-          gh release upload $env:GITHUB_REF_NAME out/nerdium-setup.exe --clobber
+          gh release upload $env:GITHUB_REF_NAME chromium/dist/nerdium-setup.exe chromium/dist/latest.yml --clobber
           exit $LASTEXITCODE
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }

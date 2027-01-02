@@ -1,0 +1,23 @@
+{
+  "name": "nerdium",
+  "productName": "Nerdium",
+  "version": "4.0.0",
+  "description": "A web browser, in its element",
+  "author": "dpatel7-dev",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "exe": "node prepare.js && electron-builder --win nsis --publish never" },
+  "dependencies": { "electron-updater": "^6.6.2" },
+  "devDependencies": { "electron": "45.8.3", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "dev.nerdium.browser",
+    "files": ["*.js", "!prepare.js", "ui/**", "VERSION", "LICENSE"],
+    "electronLanguages": ["en-US", "en-GB"],
+    "compression": "maximum",
+    "win": { "icon": "build/icon.ico", "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "shortcutName": "Nerdium", "artifactName": "nerdium-setup.exe", "deleteAppDataOnUninstall": false },
+    "protocols": [{ "name": "Web page", "schemes": ["http", "https"] }],
+    "publish": { "provider": "generic", "url": "https://nerdium-browser.netlify.app/download" }
+  }
+}

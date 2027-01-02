@@ -3,7 +3,7 @@ import { ask, tell } from './host.js';
 import { words } from './brain.js';
 
 export const S = {
-  settings: { name: '', feathers: 'blue', look: 'auto', engine: 'google', ai: 'google', start: 'last', nap: 15, guard: true, allow: [], remember: false, askWhere: false, folder: '', world: 'daily', move: 'auto', met: false, doors: true, nodoor: [], darks: [], place: 'top', note: '', https: true, smart: true, track: 'balanced', dns: 'auto', keep: true, fill: false },
+  settings: { name: '', feathers: 'blue', look: 'auto', engine: 'google', ai: 'google', start: 'last', nap: 15, guard: true, allow: [], remember: false, askWhere: false, folder: '', world: 'daily', move: 'auto', met: false, doors: true, nodoor: [], darks: [], place: 'top', home: null, edges: 'smooth', logo: 'tile', unshown: [], note: '', https: true, smart: true, track: 'balanced', dns: 'auto', keep: true, fill: false },
   saved: [], away: [], trips: [], zaps: {}, perms: {}, downloads: [], session: null, count: { blocked: 0, back: 0 },
 };
 export const history = new Map(); // address -> { u, t, n, at }

@@ -2,3 +2,10 @@ out/
 .claude/
 *.log
 __pycache__/
+node_modules/
+chromium/ui/
+chromium/dist/
+chromium/build/
+chromium/VERSION
+chromium/LICENSE
+package-lock.json
